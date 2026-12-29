@@ -199,6 +199,24 @@ static void compare_ulong(void) {
     while (i<n && MEM32(ptr+i)==value) i+=4;
     finish(i,3);
 }
+static void create_device(void) {
+    unsigned ext=arg(1),out=arg(5);
+    if (!out || ext>0x100000) return finish(0xc000000d,6);
+    unsigned obj=allocate_pages(0x38+ext,0,UINT32_MAX,PAGE,4);
+    if (!obj) return finish(0xc000009a,6);
+    MEM16(obj+2)=0x38;
+    MEM32(obj+4)=1;
+    MEM32(obj+8)=arg(0);
+    MEM32(obj+24)=ext?obj+0x38:0;
+    MEM8(obj+28)=arg(3);
+    MEM8(obj+29)=1;
+    MEM32(out)=obj;
+    finish(0,6);
+}
+static void vector_for_interrupt(void) {
+    if (arg(1)) MEM8(arg(1))=arg(0);
+    finish(arg(0),2);
+}
 static void register_shutdown(void) {
     // No shutdown callbacks are run during the boot probe.
     finish(0,2);
@@ -246,6 +264,8 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
         case 149: return set_timer;
         case 150: return set_timer_ex;
         case 160: case 161: return change_level;
+        case 44: return vector_for_interrupt;
+        case 65: return create_device;
         case 67: return create_link;
         case 69: return delete_link;
         case 126: return counter;
@@ -318,6 +338,7 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
+
 
 
 
