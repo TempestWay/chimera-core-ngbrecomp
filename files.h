@@ -50,7 +50,7 @@ static File *file_for(uint32_t handle) {
     return i<FILE_COUNT && descriptors[i].used?&descriptors[i]:NULL;
 }
 static void complete_io(uint32_t io,uint32_t code,uint32_t bytes,unsigned count) {
-    if (code || bytes>1024) fprintf(stderr,"IO status=%08x bytes=%u\n",code,bytes);
+    if (code && code!=0x80000006) fprintf(stderr,"IO status=%08x bytes=%u\n",code,bytes);
     if (io) {
         MEM32(io)=code;
         MEM32(io+4)=bytes;
@@ -74,6 +74,7 @@ static void open_file(int create) {
     if ((options&1) && (!*rel || !strncasecmp(rel,"Device/Harddisk0/Partition",26) ||
                         (rel[1]==':' && (!rel[2] || !strcmp(rel+2,"/"))))) index=-2;
     if (index==-2 && *rel) index=-6; // utility volumes are not the disc root
+    if (index==-6 && (rel[0]=='Z'||rel[0]=='z')) index=-7;
     if (options&1) for (unsigned j=1;j<4;j++) {
         size_t len=strlen(folders[j])-1;
         if (!strncasecmp(rel,folders[j],len) && (!rel[len] || !strcmp(rel+len,"/"))) index=-2-(int)j;
@@ -297,13 +298,21 @@ static void query_directory(void) {
     File *dir=file_for(arg(0));
     unsigned io=arg(4),out=arg(5),cap=arg(6);
     if (dir && dir->index==-6) return complete_io(io,0x80000006,0,10);
-    if (!dir || dir->index>-2 || dir->index<-5 || arg(7)!=1) return complete_io(io,0xc000000d,0,10);
+    if (!dir || dir->index>-2 || (dir->index<-5 && dir->index!=-7) || arg(7)!=1) return complete_io(io,0xc000000d,0,10);
     if (arg(9)) dir->pos=0;
     char pattern[256]="*";
     if (arg(8) && !read_string(arg(8),pattern,sizeof pattern)) return complete_io(io,0xc000000d,0,10);
     for (;dir->pos<NGB_MANIFEST_COUNT;dir->pos++) {
         const NgbManifestFile *f=&s_game_manifest[dir->pos];
-        const char *prefix=folders[-2-dir->index];
+        const char *prefix=dir->index==-7?"":folders[-2-dir->index];
+        if (dir->index==-7) {
+            int found=0;
+            for (int j=6;j<256;j++) if (scratch[j].name[0] && scratch[j].size==f->size &&
+                !strncasecmp(scratch[j].name,"Z:/",3) && !strcasecmp(scratch[j].name+3,f->path)) {
+                found=1; break;
+            }
+            if (!found) continue;
+        }
         if (strncasecmp(f->path,prefix,strlen(prefix))) continue;
         const char *name=f->path+strlen(prefix);
         if (strchr(name,'/') || fnmatch(pattern,name,FNM_CASEFOLD)) continue;
@@ -320,6 +329,7 @@ static void query_directory(void) {
     }
     complete_io(io,0x80000006,0,10);
 }
+
 
 
 

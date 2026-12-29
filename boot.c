@@ -46,7 +46,7 @@ static uintptr_t usb_address(uint32_t va) {
 }
 static _Alignas(16) uint8_t gpu_aperture[0x1000000+16],kernel_page[4096+16];
 #define RETIRED 0x10000000u
-static _Alignas(16) uint8_t retired[128][4096];
+static _Alignas(16) uint8_t retired[512][4096];
 uintptr_t ngb_address(uint32_t va) {
     if(va-RETIRED<sizeof retired)return (uintptr_t)retired+(va-RETIRED);
     if (va-0x80010000u<4096) return (uintptr_t)kernel_page+(va-0x80010000u);
@@ -588,6 +588,7 @@ int xbox_guest_set_event(uint32_t handle) {
 
 
 void ngb_wait_us(int64_t us){if (us>0) elapsed+=(uint64_t)us*10;}
+
 
 
 

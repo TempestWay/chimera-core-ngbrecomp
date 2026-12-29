@@ -198,7 +198,7 @@ extern void ngb_mix(int16_t *samples);
 static _Alignas(16) uint64_t game_stack[1024*1024];
 static unsigned swaps;
 void frame_boundary(void) {
-    fprintf(stderr,"NGB swap %u\n",++swaps);
+    if (++swaps<=8 || !(swaps%120)) fprintf(stderr,"NGB swap %u\n",swaps);
     ngb_ctx_switch(&game_sp,host_sp);
 }
 static void run_game(void) {
@@ -223,7 +223,7 @@ ECL_EXPORT void FrameAdvance(uint64_t frame) {
         sp[7]=(uintptr_t)run_game;
         game_sp=sp;
     }
-    fprintf(stderr,"NGB resume %u\n",swaps);
+
     ngb_ctx_switch(&host_sp,game_sp);
     ngb_mix(samples);
     static int audible;
@@ -232,7 +232,7 @@ ECL_EXPORT void FrameAdvance(uint64_t frame) {
         fprintf(stderr,"NGB stereo PCM active at frame %u\n",swaps);
         break;
     }
-    fprintf(stderr,"NGB suspended %u\n",swaps);
+
 }
 ECL_EXPORT uint32_t *GetVideoBgra(void) {return screen[0];}
 ECL_EXPORT int GetVideoWidth(void) {return W;}
@@ -261,6 +261,7 @@ void ngb_frame(uint32_t *src,unsigned w,unsigned h) {
     for (unsigned y=0;y<H;y++) for(unsigned x=0;x<width;x++)
         screen[y][(W-width)/2+x]=src[(y*h/H)*w+x*w/width]|0xff000000u;
 }
+
 
 
 

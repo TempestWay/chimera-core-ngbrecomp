@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 extern void ngb_ctx_switch(void **save,void *load);
-enum { LIMIT=128, BASE=0xbeef0001u };
+enum { LIMIT=sizeof retired/sizeof retired[0], BASE=0xbeef0001u };
 typedef struct {
     void *sp; uint8_t *host; unsigned closed;
     RecompRegs regs;
@@ -162,6 +162,7 @@ static void wait_for(unsigned n){
 }
 static void wait_short(void){wait_for(3);}
 static void wait_ex(void){wait_for(4);}
+
 
 
 
