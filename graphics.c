@@ -65,3 +65,10 @@ int d3d_hook(int fn) {
 void d3d_after(int fn) {}
 int xbox_OhciRead32(uint32_t va,uint32_t *value) {return 0;}
 int xbox_OhciWrite32(uint32_t va,uint32_t value) {return 0;}
+// Static translation without a separate NV2A render thread.
+int g_ngb_gpu_model;
+int ngb_native_log_active(void) {return 0;}
+void ngb_native_d3d_wait(int64_t us) {}
+extern _Noreturn void halt_at(const char *,uint32_t);
+void nv2a_vk_wait_progress(const uint32_t *word,uint32_t put,uint32_t ahead) {halt_at("GPU wait",put);}
+void nv2a_vk_wait_dma_get(uint32_t put,uint32_t ahead) {halt_at("DMA wait",put);}

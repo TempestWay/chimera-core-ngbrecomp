@@ -406,3 +406,4 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
+int64_t nv2a_present_now_us(void) {return elapsed/10;}
