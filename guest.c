@@ -229,6 +229,8 @@ ECL_EXPORT void FrameAdvance(uint64_t frame) {
         game_sp=sp;
     }
 
+    extern void ngb_check_context(void);
+    ngb_check_context();
     ngb_ctx_switch(&host_sp,game_sp);
     ngb_mix(samples);
     static int audible;

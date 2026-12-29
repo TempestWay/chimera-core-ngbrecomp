@@ -38,3 +38,24 @@ p=root/'vk/backend.cpp'
 p.write_text(p.read_text().replace('prewarm_ = std::thread([this, msaa] { WarmSamples(uint32_t(msaa)); });','WarmSamples(uint32_t(msaa));'))
 
 
+
+# A loaded miniBox state contains D3D state, but its host Vulkan handles
+# have all expired. Recreate the renderer without resetting g_state.
+p=root/'hle.cpp'
+p.write_text(p.read_text()+'''
+bool ngb_discard_device;
+extern "C" void ngb_restore_renderer() {
+    if (!g_backend) return;
+    ngb_discard_device=true;
+    g_backend.reset();
+    ngb_discard_device=false;
+    g_backend=gpu::CreateBackend();
+    if (!g_backend || !g_backend->Init(640,480))
+        ngb_renderer_fatal("Cannot restore the Vulkan device");
+    std::fprintf(stderr,"NGB rebuilt Vulkan after state load\\n");
+}
+''')
+p=root/'vk/backend.cpp'
+p.write_text('extern bool ngb_discard_device;\n'+p.read_text().replace(
+    'VulkanBackend::~VulkanBackend() {',
+    'VulkanBackend::~VulkanBackend() { if (::ngb_discard_device) return;'))

@@ -88,3 +88,14 @@ uint8_t *pgraph_vk_texpack_read(uint64_t id,size_t *len){return NULL;}
 void pgraph_vk_texpack_free_read(uint8_t *p){}
 _Bool pgraph_vk_texpack_is_own(uint32_t addr){return 0;}
 void pgraph_vk_texpack_dump(uint64_t id,const void *data,int w,int h,VkFormat fmt,VkComponentMapping map){}
+
+extern void ngb_restore_renderer(void);
+ECL_INVISIBLE static uint64_t previous_context;
+void ngb_check_context(void) {
+    if (!installed) return;
+    uint64_t current=chimera_vk_context_id();
+    if (current!=previous_context || !previous_context) {
+        previous_context=current;
+        ngb_restore_renderer();
+    }
+}
