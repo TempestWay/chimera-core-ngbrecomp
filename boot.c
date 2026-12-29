@@ -73,6 +73,50 @@ static void finish(uint32_t value,unsigned count) {
     g_esp+=4+4*count;
 }
 #include "vm.h"
+#include "status.h"
+#include <strings.h>
+static struct {char name[128],target[256];} links[16];
+static int read_string(uint32_t desc,char *out,unsigned size) {
+    if (!desc) return 0;
+    unsigned len=MEM16(desc),buf=MEM32(desc+4);
+    if (!buf || !len || len>=size || (uint64_t)buf+len>0x4000000) return 0;
+    memcpy(out,(void*)XBOX_PTR(buf),len);
+    out[len]=0;
+    return 1;
+}
+static void create_link(void) {
+    char name[128],target[256];
+    if (!read_string(arg(0),name,sizeof name) || !read_string(arg(1),target,sizeof target))
+        return finish(0xc000000d,2);
+    int empty=-1;
+    for (int i=0;i<16;i++) {
+        if (!strcasecmp(links[i].name,name)) return finish(0xc0000035,2);
+        if (!links[i].name[0]) empty=i;
+    }
+    if (empty<0) return finish(0xc0000017,2);
+    strcpy(links[empty].name,name);
+    strcpy(links[empty].target,target);
+    finish(0,2);
+}
+static void delete_link(void) {
+    char name[128];
+    if (!read_string(arg(0),name,sizeof name)) return finish(0xc000000d,1);
+    for (int i=0;i<16;i++) if (!strcasecmp(links[i].name,name)) {
+        links[i].name[0]=0;
+        return finish(0,1);
+    }
+    finish(0xc0000034,1);
+}
+static void frequency(void) {
+    g_edx=0;
+    finish(3375000,0);
+}
+static void counter(void) {
+    static uint64_t tick;
+    tick+=3375;
+    g_edx=tick>>32;
+    finish((uint32_t)tick,0);
+}
 static void query_setting(void) {
     uint32_t key=arg(0), type=arg(1), dest=arg(2), n=arg(3), len=arg(4);
     if (!dest || n>4096 || (uint64_t)dest+n>0x4000000) return finish(0xc000000d,5);
@@ -136,6 +180,11 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
     uint32_t off=va-THUNKS;
     if (off>=IMPORTS*4 || (off&3)) return NULL;
     switch (ordinal[off/4]) {
+        case 67: return create_link;
+        case 69: return delete_link;
+        case 126: return counter;
+        case 127: return frequency;
+        case 301: return bridge_RtlNtStatusToDosError;
         case 24: return query_setting;
         case 269: return compare_ulong;
         case 289: return ansi_string;
@@ -178,6 +227,7 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
+
 
 
 

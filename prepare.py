@@ -18,3 +18,6 @@ Path('build/exports.h').write_text(
               if line.startswith(('#define KDATA_', '#define XBOX_KERNEL_DATA_BASE ')))+
     '\n'+part('static uint32_t kernel_data_va_for_ordinal', '/**\n * Initialize kernel data export').replace('ULONG ordinal','uint32_t ordinal')+
     part('static void kernel_data_init(void)', '    /* KeTickCount (ordinal 156)').replace('BRIDGE_MEM','MEM')+'}\n')
+
+status=part('static void bridge_RtlNtStatusToDosError(void)', '\n}')
+Path('build/status.h').write_text(status.replace('STACK_ARG(0)','arg(0)')+'\n    g_esp+=8;\n}\n')
