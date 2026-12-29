@@ -26,3 +26,13 @@ p.write_text('extern "C" void ngb_frame(void*,unsigned,unsigned);\n'+s[:a]+'''
     if (vmaInvalidateAllocation(vma_,mem,0,VK_WHOLE_SIZE)==VK_SUCCESS && info.pMappedData)
         ngb_frame(info.pMappedData,t.img.w,t.img.h);
 '''+s[b:])
+p=root/'hle.cpp'
+s=p.read_text()
+a=s.index('extern "C" void ngb_wait_us(')
+p.write_text(s[:a]+s[s.index('\n}',a)+2:])
+p=root/'vk/backend_textures.cpp'
+s=p.read_text().replace('!std::getenv("NGB_D3D_NO_PREWARM")','false').replace('!std::getenv("NGB_D3D_SYNC_COMPILE")','false')
+s=s.replace('void VulkanBackend::CacheSavePipelinesSoon() {','void VulkanBackend::CacheSavePipelinesSoon() {return;')
+p.write_text(s)
+p=root/'vk/backend.cpp'
+p.write_text(p.read_text().replace('prewarm_ = std::thread([this, msaa] { WarmSamples(uint32_t(msaa)); });','WarmSamples(uint32_t(msaa));'))

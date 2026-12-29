@@ -513,3 +513,4 @@ int xbox_guest_set_event(uint32_t handle) {
 
 
 
+void ngb_wait_us(int64_t us){if (us>0) elapsed+=(uint64_t)us*10;}

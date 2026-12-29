@@ -10,8 +10,9 @@ flags="-specs $sr/lib/musl-gcc.specs -fvisibility=hidden -mcmodel=large -fcf-pro
 mkdir -p build/render
 python3 renderer.py
 gcc $flags -c "$tp/volk/volk.c" -o build/render/volk.o
-for src in build/d3d/{hle,vk/{pack_loader,backend,backend_draw,backend_textures,backend_present,spirv},gpu/{vertex,texture,shaders}}.cpp "$xr/nv2a_vk/shim/util/vma.cc"; do
+export flags cpp xr sr; printf "%s\n" build/d3d/{hle,vk/{pack_loader,backend,backend_draw,backend_textures,backend_present,spirv},gpu/{vertex,texture,shaders}}.cpp "$xr/nv2a_vk/shim/util/vma.cc" | xargs -P 2 -n1 bash -ec 'src=$0
     g++ $flags -std=c++20 -I"$cpp" -I"$cpp/x86_64-linux-musl" -Ibuild -Ibuild/shaders/include -Iupstream/src -Ibuild/d3d -Ibuild/d3d/compat -I"$xr" -I"$xr/nv2a_vk/host" -DVK_NO_PROTOTYPES -DVMA_STATIC_VULKAN_FUNCTIONS=0 -DVMA_DYNAMIC_VULKAN_FUNCTIONS=0 -c "$src" -o "build/render/$(basename "$src").o"
-done
+'
 ld -r build/render/*.o -o build/d3d.obj
 nm -u build/d3d.obj | grep -E ' (ngb|nv2a|xbox|recomp|apu|vk|d3d)' || true
+
