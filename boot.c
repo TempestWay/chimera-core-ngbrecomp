@@ -44,7 +44,7 @@ static uintptr_t usb_address(uint32_t va) {
     reg[0x54/4]=reg[0x58/4]=0x100;
     return (uintptr_t)reg+offset;
 }
-static uint8_t gpu_aperture[0x1000000+16],kernel_page[4096+16];
+static _Alignas(16) uint8_t gpu_aperture[0x1000000+16],kernel_page[4096+16];
 uintptr_t ngb_address(uint32_t va) {
     if (va-0x80010000u<4096) return (uintptr_t)kernel_page+(va-0x80010000u);
     // Linear and tiled apertures address the same physical RAM.
@@ -52,7 +52,17 @@ uintptr_t ngb_address(uint32_t va) {
         va&=0x03ffffff;
     if (va<0x04000000) return (uintptr_t)g_xbox_mem_offset+va;
     if ((va&0xffff7000u)==0xfed00000u) return usb_address(va);
-    if (va-0xfd000000u<0x1000000u) return (uintptr_t)gpu_aperture+(va-0xfd000000u);
+    if (va-0xfd000000u<0x1000000u) {
+        unsigned off=va-0xfd000000;
+        uint32_t *r=(uint32_t*)(gpu_aperture+(off&~3u));
+        switch (off&~3u) {
+            case 0x100410:*r&=~0x10000u;break;
+            case 0x100:case 0x1100:case 0x2100:case 0x400100:case 0x600100:*r=0;break;
+            case 0x2400:case 0x3214:*r|=16;break;
+            case 0x800044:*r=r[-1];break;
+        }
+        return (uintptr_t)gpu_aperture+off;
+    }
     halt_at("Unmapped",va);
 }
 
@@ -73,8 +83,13 @@ void recomp_icall_not_code_log(uint32_t va) {
     fprintf(stderr,"Rejected data address %08x after %08x\n",va,last);
 }
 void recomp_debug_service(uint32_t svc,uint32_t arg) {halt_at("Debug",svc);}
-uint32_t xbox_PortIn(uint32_t p,int n) {halt_at("Port read",p);}
-void xbox_PortOut(uint32_t p,uint32_t v,int n) {halt_at("Port write",p);}
+uint32_t xbox_PortIn(uint32_t p,int n) {
+    static unsigned field;
+    if ((p&65535)==0x80c0) return (++field&1)<<5;
+    if ((p&65535)==0x8008) return (xbox_ReadTimeStampCounter()*3579545ull/733333333ull)&0xffffff;
+    return 0;
+}
+void xbox_PortOut(uint32_t p,uint32_t v,int n) { /* No GPIO output attached. */ }
 recomp_func_t recomp_lookup_manual(uint32_t va) {return NULL;}
 #include "exports.h"
 #define IMPORTS 145
