@@ -241,6 +241,14 @@ static void nt_set_information(void) {
     File *f=file_for(arg(0));
     if (!f) return complete_io(arg(1),0xc0000008,0,5);
     if (arg(4)==14 && arg(3)>=8) f->pos=MEM32(arg(2));
+    else if (arg(4)==20 && arg(3)>=8 && f->index>=TEMP_BASE+6) {
+        unsigned id=f->index-TEMP_BASE,ptr=arg(2),size=MEM32(ptr);
+        if (MEM32(ptr+4) || size>TEMP_SIZE || cached_asset(id)>=0)
+            return complete_io(arg(1),0xc000007f,0,5);
+        unsigned old=scratch[id].size;
+        if (old<size) memset(scratch[id].data+old,0,size-old);
+        scratch[id].size=size;
+    }
     else if (arg(4)!=4) {fprintf(stderr,"File set %u\n",arg(4));return complete_io(arg(1),0xc0000003,0,5);}
     complete_io(arg(1),0,0,5);
 }
@@ -311,6 +319,7 @@ static void query_directory(void) {
     }
     complete_io(io,0x80000006,0,10);
 }
+
 
 
 

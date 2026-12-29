@@ -226,6 +226,12 @@ ECL_EXPORT void FrameAdvance(uint64_t frame) {
     fprintf(stderr,"NGB resume %u\n",swaps);
     ngb_ctx_switch(&host_sp,game_sp);
     ngb_mix(samples);
+    static int audible;
+    if (!audible) for (int i=0;i<1600;i++) if (samples[i]>16 || samples[i]<-16) {
+        audible=1;
+        fprintf(stderr,"NGB stereo PCM active at frame %u\n",swaps);
+        break;
+    }
     fprintf(stderr,"NGB suspended %u\n",swaps);
 }
 ECL_EXPORT uint32_t *GetVideoBgra(void) {return screen[0];}
@@ -255,6 +261,7 @@ void ngb_frame(uint32_t *src,unsigned w,unsigned h) {
     for (unsigned y=0;y<H;y++) for(unsigned x=0;x<width;x++)
         screen[y][(W-width)/2+x]=src[(y*h/H)*w+x*w/width]|0xff000000u;
 }
+
 
 
 
