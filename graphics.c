@@ -72,3 +72,4 @@ void ngb_native_d3d_wait(int64_t us) {}
 extern _Noreturn void halt_at(const char *,uint32_t);
 void nv2a_vk_wait_progress(const uint32_t *word,uint32_t put,uint32_t ahead) {halt_at("GPU wait",put);}
 void nv2a_vk_wait_dma_get(uint32_t put,uint32_t ahead) {halt_at("DMA wait",put);}
+void d3d_visibility_hook(void) { /* The original visibility routine runs next. */ }

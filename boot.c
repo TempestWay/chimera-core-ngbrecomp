@@ -44,7 +44,7 @@ static uintptr_t usb_address(uint32_t va) {
     reg[0x54/4]=reg[0x58/4]=0x100;
     return (uintptr_t)reg+offset;
 }
-static uint8_t kernel_page[4096+16];
+static uint8_t gpu_aperture[0x1000000+16],kernel_page[4096+16];
 uintptr_t ngb_address(uint32_t va) {
     if (va-0x80010000u<4096) return (uintptr_t)kernel_page+(va-0x80010000u);
     // Linear and tiled apertures address the same physical RAM.
@@ -52,6 +52,7 @@ uintptr_t ngb_address(uint32_t va) {
         va&=0x03ffffff;
     if (va<0x04000000) return (uintptr_t)g_xbox_mem_offset+va;
     if ((va&0xffff7000u)==0xfed00000u) return usb_address(va);
+    if (va-0xfd000000u<0x1000000u) return (uintptr_t)gpu_aperture+(va-0xfd000000u);
     halt_at("Unmapped",va);
 }
 
@@ -407,3 +408,4 @@ const char *boot(uint8_t *memory) {
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
 int64_t nv2a_present_now_us(void) {return elapsed/10;}
+
