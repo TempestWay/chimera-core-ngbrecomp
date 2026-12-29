@@ -76,3 +76,15 @@ int ngb_bow_aiming(void){return 0;}
 int ngb_native_normals(const float *m,float *o){return 0;}
 float ngb_native_t_at(const float a[3],float t){return t;}
 _Noreturn void ngb_renderer_fatal(const char *why){fprintf(stderr,"D3D: %s\n",why);halt_at("Vulkan",0);}
+// Stock disc textures only. No desktop texture-pack service.
+_Bool pgraph_vk_texpack_active(void){return 0;}
+_Bool pgraph_vk_texpack_enabled(void){return 0;}
+_Bool pgraph_vk_texpack_has(uint64_t id){return 0;}
+uint8_t *pgraph_vk_texpack_load(uint64_t id,int *w,int *h){return NULL;}
+void pgraph_vk_texpack_free(uint8_t *px){}
+int pgraph_vk_texpack_kind(uint64_t id){return 0;}
+_Bool pgraph_vk_texpack_is_mem(uint64_t id){return 0;}
+uint8_t *pgraph_vk_texpack_read(uint64_t id,size_t *len){return NULL;}
+void pgraph_vk_texpack_free_read(uint8_t *p){}
+_Bool pgraph_vk_texpack_is_own(uint32_t addr){return 0;}
+void pgraph_vk_texpack_dump(uint64_t id,const void *data,int w,int h,VkFormat fmt,VkComponentMapping map){}

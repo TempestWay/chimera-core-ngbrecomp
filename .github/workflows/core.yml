@@ -58,13 +58,18 @@ jobs:
         with:
           path: build/shaders
           key: ${{ steps.shaders.outputs.cache-primary-key }}
-      - name: Link miniBox startup probe
+      - uses: actions/cache@v4
+        with:
+          path: build/d3d.obj
+          key: d3d-41f8480b-d6750696-${{ hashFiles('renderer.py','renderer.sh','prepare.py','shaders.sh') }}
+      - name: Link miniBox core
         run: bash build.sh
       - uses: actions/upload-artifact@v7
         with:
           name: ngbrecomp-x86_64
           path: build/ngbrecomp.chimeraCore
           if-no-files-found: error
+
 
 
 

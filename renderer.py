@@ -6,7 +6,7 @@ p=root/'hle.cpp'
 s=p.read_text().replace('#include "platform/vcpu.h"','#define XBOX_HAS_VCPU 0')
 s=s.replace('g_mirror = !e || std::strcmp(e, "d3d") != 0;', 'g_mirror = false;')
 s=s.replace('g_backend = gpu::CreateThreadedBackend(std::move(g_backend));','return;')
-p.write_text(s+'\nnamespace gpu {std::atomic<int> g_interp{0};}\n')
+p.write_text(s+'\nnamespace gpu {std::atomic<int> g_interp{0},g_vfr_cap{0};}\n')
 p=root/'vk/backend.cpp'
 s=p.read_text().replace(' | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT','')
 s=s.replace('if (volkGetInstanceVersion() == 0 && volkInitialize() != VK_SUCCESS) return false;', '''auto lookup = (PFN_vkGetInstanceProcAddr)chimera_vk_lookup("vkGetInstanceProcAddr");
@@ -36,3 +36,4 @@ s=s.replace('void VulkanBackend::CacheSavePipelinesSoon() {','void VulkanBackend
 p.write_text(s)
 p=root/'vk/backend.cpp'
 p.write_text(p.read_text().replace('prewarm_ = std::thread([this, msaa] { WarmSamples(uint32_t(msaa)); });','WarmSamples(uint32_t(msaa));'))
+
