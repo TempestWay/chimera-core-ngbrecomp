@@ -169,10 +169,14 @@ ECL_EXPORT int Init(void) {
     snprintf(detail,sizeof detail,"%d files checked (size and edge hashes)",NGB_MANIFEST_COUNT);
     line(240,detail,0xffdddddd);
     line(290,"64 MiB Xbox RAM    /    preload sections mapped",0xffdddddd);
-    line(420,"Startup diagnostics only. Gameplay unavailable.",0xffffb48b);
+    line(420,"Waiting for the first Vulkan frame.",0xffffb48b);
     return 1;
 }
 static uint8_t buttons[14];
+static int16_t sticks[4];
+ECL_EXPORT void SetAxis(int index,int value) {
+    if ((unsigned)index<4) sticks[index]=value<-32767?-32767:value>32767?32767:value;
+}
 ECL_EXPORT void SetButton(int index,int down) {
     if ((unsigned)index<14) buttons[index]=!!down;
 }
@@ -181,7 +185,7 @@ void poll_pad(void) {
     uint8_t *report=ram+0xd21780+0x1d;
     ram[0xd21980]|=1;
     report[0]=buttons[0]|buttons[1]<<1|buttons[2]<<2|buttons[3]<<3|buttons[10]<<4|buttons[11]<<5;
-    report[1]=0;
+    report[1]=0; memcpy(report+10,sticks,sizeof sticks);
     for(int i=0;i<8;i++) report[i+2]=buttons[i<6?4+i:6+i]?255:0;
 }
 extern const char *boot(uint8_t *memory);
@@ -244,11 +248,12 @@ ECL_EXPORT int GetMemoryDomainWritable(int i) {return 0;}
 void ngb_frame(uint32_t *src,unsigned w,unsigned h) {
     if (!w || !h) return;
     static unsigned copies; if (copies++<8) fprintf(stderr,"NGB frame %u x %u\n",w,h);
-    unsigned width=w*H/h;
+    unsigned width=(w==720 && h==480)?W:w*H/h;
     if (width>W) width=W;
     memset(screen,0,sizeof screen);
     for (unsigned y=0;y<H;y++) for(unsigned x=0;x<width;x++)
         screen[y][(W-width)/2+x]=src[(y*h/H)*w+x*w/width]|0xff000000u;
 }
+
 
 

@@ -8,7 +8,7 @@ $Core=(Resolve-Path -LiteralPath $Core).Path
 $work=New-Item -ItemType Directory -Force -Path "$PSScriptRoot/build/test-$(Get-Date -Format yyyyMMdd-HHmmss-fff)"
 Push-Location $work.FullName
 try {
-    1..$Frames | ForEach-Object {'|.|..............|'} | Set-Content -Encoding ascii movie.txt
+    1..$Frames | ForEach-Object {'|..............|    0,    0,    0,    0,|'} | Set-Content -Encoding ascii movie.txt
     & $runner --new-project disc.chimeraProject $Core --file "disc=$Iso" --movie movie.txt
     if ($LASTEXITCODE) {throw 'Falha ao criar o projeto'}
     & $runner --project disc.chimeraProject $Core --files (Split-Path -LiteralPath $Iso) --gpu --cache-dir cache --frames $Frames --dump RAM=boot.ram --screenshot "$($Frames-1)=boot.tga" *> boot.log
@@ -22,5 +22,6 @@ try {
 } finally {
     Pop-Location
 }
+
 
 

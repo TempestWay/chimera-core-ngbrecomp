@@ -13,7 +13,7 @@ uint32_t g_recomp_capture_va=1;
 volatile uint32_t g_icall_trace[ICALL_TRACE_SIZE], g_icall_trace_idx;
 volatile uint64_t g_icall_count, g_icall_guard_hits, g_icall_guard_misses;
 static jmp_buf exit_point;
-static uint32_t last, calls;
+static uint32_t last, calls, frame_id;
 static char result[128];
 
 _Noreturn void halt_at(const char *reason, uint32_t id) {
@@ -78,6 +78,7 @@ int recomp_capture_entry(uint32_t va) {
             MEM32(fence)=MEM32(dev+0x2c);
     }
     if (calls>=3999990) fprintf(stderr,"Call %08x from %08x esp=%08x\n",va,MEM32(g_esp),g_esp);
+    if (frame_id==180 || frame_id==2200) fprintf(stderr,"Trace %08x esp %08x\n",va,g_esp);
     last=va;
     if (!(++calls%1024)) quantum(); if (calls>4000000) halt_at("Budget",va);
     return 0;
@@ -172,7 +173,7 @@ static void quantum(void) { if (count && !irql) schedule(); }
 void new_frame(void) {
     static uint64_t previous;
     if (elapsed<previous+166667) elapsed=previous+166667;
-    previous=elapsed;
+    previous=elapsed;frame_id++;
     calls=0;
     quantum();
 }
@@ -540,6 +541,7 @@ int xbox_guest_set_event(uint32_t handle) {
 
 
 void ngb_wait_us(int64_t us){if (us>0) elapsed+=(uint64_t)us*10;}
+
 
 
 
