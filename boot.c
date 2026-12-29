@@ -224,6 +224,7 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
         case 128: return system_time;
         case 226: return nt_set_information;
         case 236: return nt_write;
+        case 196: return disk_control;
         case 198: return nt_flush;
         case 187: return nt_close;
         case 190: return nt_create;
@@ -282,6 +283,7 @@ const char *boot(uint8_t *memory) {
     MEM32(0x4028)=0x760000;
     MEM32(0x760028)=0x700000;
     kernel_data_init();
+    init_partitions();
     MEM32(XBOX_KERNEL_DATA_BASE+KDATA_DISK_CACHE_PARTS)=3;
     const char *image="\\Device\\CdRom0\\default.xbe";
     unsigned desc=XBOX_KERNEL_DATA_BASE+KDATA_XE_IMAGE_FILENAME;
@@ -307,6 +309,7 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
+
 
 
 

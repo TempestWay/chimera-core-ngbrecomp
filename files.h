@@ -12,6 +12,14 @@ static File descriptors[FILE_COUNT];
 #define TEMP_BASE 10000
 #define TEMP_SIZE 65536
 static struct {char name[512]; uint32_t size; uint8_t data[TEMP_SIZE];} scratch[32];
+#include "disk.h"
+static void init_partitions(void) {
+    for (unsigned i=0;i<6;i++) {
+        snprintf(scratch[i].name,sizeof scratch[i].name,"Device/Harddisk0/Partition%u",i);
+        scratch[i].size=TEMP_SIZE;
+    }
+    partition_table(scratch[0].data+0x800);
+}
 static unsigned file_length(int i) {
     return i>=TEMP_BASE?scratch[i-TEMP_BASE].size:disc_length(i);
 }
@@ -178,3 +186,27 @@ static void system_time(void) {
     finish(0,1);
 }
 
+
+static void disk_control(void) {
+    File *f=file_for(arg(0));
+    unsigned io=arg(4),cmd=arg(5),out=arg(8),len=arg(9);
+    if (!f || f->index<TEMP_BASE || f->index>=TEMP_BASE+6) halt_at("Device request",cmd);
+    unsigned part=f->index-TEMP_BASE;
+    if (cmd==0x70000 && len>=24) {
+        MEM32(out)=16383;
+        MEM32(out+4)=0;
+        MEM32(out+8)=11;
+        MEM32(out+12)=16;
+        MEM32(out+16)=63;
+        MEM32(out+20)=512;
+        return complete_io(io,0,24,10);
+    }
+    if (cmd==0x74004 && len>=32) {
+        uint32_t sectors=part==1?0x465400:part==2?0xfa000:0x177000;
+        for (unsigned i=0;i<32;i+=4) MEM32(out+i)=0;
+        MEM32(out+8)=sectors*512;
+        MEM32(out+20)=part;
+        return complete_io(io,0,32,10);
+    }
+    halt_at("Disk request",cmd);
+}

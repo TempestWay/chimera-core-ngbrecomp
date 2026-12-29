@@ -21,3 +21,9 @@ Path('build/exports.h').write_text(
 
 status=part('static void bridge_RtlNtStatusToDosError(void)', '\n}')
 Path('build/status.h').write_text(status.replace('STACK_ARG(0)','arg(0)')+'\n    g_esp+=8;\n}\n')
+src=(kernel/'kernel_path.c').read_text()
+src=src[src.index('static void xbox_write_partition_table_posix'):]
+Path('build/disk.h').write_text(
+    'static void partition_table(uint8_t *sector) {\n'+
+    part('    static const struct { const char *name;', '    unsigned char sector[512];')+
+    '    size_t i;\n'+part('    memset(sector,','    if (pwrite(').replace('sizeof(sector)','512')+'}\n')
