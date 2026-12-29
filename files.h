@@ -13,6 +13,7 @@ static File *file_for(uint32_t handle) {
     return i<FILE_COUNT && descriptors[i].used?&descriptors[i]:NULL;
 }
 static void complete_io(uint32_t io,uint32_t code,uint32_t bytes,unsigned count) {
+    fprintf(stderr,"IO status=%08x bytes=%u\n",code,bytes);
     if (io) {
         MEM32(io)=code;
         MEM32(io+4)=bytes;
@@ -31,6 +32,7 @@ static void open_file(int create) {
     if (!strncasecmp(rel,"/Device/CdRom0",14)) rel+=14;
     if (!strncasecmp(rel,"D:",2)) rel+=2;
     while (*rel=='/') rel++;
+    fprintf(stderr,"Open %s options=%x\n",rel,options);
     int index=disc_index(rel);
     if ((options&1) && (!*rel || !strncasecmp(rel,"Device/Harddisk0/Partition",26) ||
                         (rel[1]==':' && !rel[2]))) index=-2;
@@ -97,5 +99,6 @@ static void nt_information(void) {
     MEM32(p+20)=f->index<0?256:0;
     complete_io(io,0,24,5);
 }
+
 
 

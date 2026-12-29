@@ -219,6 +219,7 @@ static void initialize_lock(void) {
 recomp_func_t recomp_lookup_kernel(uint32_t va) {
     uint32_t off=va-THUNKS;
     if (off>=IMPORTS*4 || (off&3)) return NULL;
+    fprintf(stderr,"[%08x] kernel %u at esp=%08x\n",last,ordinal[off/4],g_esp);
     switch (ordinal[off/4]) {
         case 187: return nt_close;
         case 190: return nt_create;
@@ -277,6 +278,14 @@ const char *boot(uint8_t *memory) {
     MEM32(0x4028)=0x760000;
     MEM32(0x760028)=0x700000;
     kernel_data_init();
+    MEM32(XBOX_KERNEL_DATA_BASE+KDATA_DISK_CACHE_PARTS)=3;
+    const char *image="\\Device\\CdRom0\\default.xbe";
+    unsigned desc=XBOX_KERNEL_DATA_BASE+KDATA_XE_IMAGE_FILENAME;
+    unsigned buf=XBOX_KERNEL_DATA_BASE+KDATA_XE_IMAGE_BUF;
+    strcpy((char*)XBOX_PTR(buf),image);
+    MEM16(desc)=strlen(image);
+    MEM16(desc+2)=strlen(image)+1;
+    MEM32(desc+4)=buf;
     strcpy(links[0].name,"\\??\\D:");
     strcpy(links[0].target,"\\Device\\CdRom0");
     for (unsigned i=0;i<IMPORTS;i++) {
@@ -294,6 +303,7 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
+
 
 
 
