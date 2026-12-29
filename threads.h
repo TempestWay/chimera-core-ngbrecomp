@@ -41,6 +41,10 @@ static void schedule(void) {
     }
 }
 static void terminate_task(void) {
+    unsigned obj=tasks[active].object;
+    MEM32(obj+0x120)=arg(0);
+    MEM32(obj+4)=1;
+    fprintf(stderr,"Exit thread %u status %08x\n",active,arg(0));
     tasks[active].done=1;
     schedule();
     halt_at("Thread exit",active);
@@ -140,5 +144,6 @@ static void wait_for(unsigned n){
 }
 static void wait_short(void){wait_for(3);}
 static void wait_ex(void){wait_for(4);}
+
 
 

@@ -78,7 +78,6 @@ int recomp_capture_entry(uint32_t va) {
             MEM32(fence)=MEM32(dev+0x2c);
     }
     if (calls>=3999990) fprintf(stderr,"Call %08x from %08x esp=%08x\n",va,MEM32(g_esp),g_esp);
-    if (frame_id==180 || frame_id==2200) fprintf(stderr,"Trace %08x esp %08x\n",va,g_esp);
     last=va;
     if (!(++calls%1024)) quantum(); if (calls>4000000) halt_at("Budget",va);
     return 0;
