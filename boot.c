@@ -221,6 +221,9 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
     if (off>=IMPORTS*4 || (off&3)) return NULL;
     fprintf(stderr,"[%08x] kernel %u at esp=%08x\n",last,ordinal[off/4],g_esp);
     switch (ordinal[off/4]) {
+        case 128: return system_time;
+        case 226: return nt_set_information;
+        case 236: return nt_write;
         case 187: return nt_close;
         case 190: return nt_create;
         case 202: return nt_open;
@@ -303,6 +306,7 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
+
 
 
 

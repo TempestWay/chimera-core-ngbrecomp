@@ -8,6 +8,13 @@ extern int read_asset(int,uint32_t,void *,size_t);
 #define FILE_COUNT 128
 typedef struct {int used,index; uint32_t pos;} File;
 static File descriptors[FILE_COUNT];
+// In-memory files for startup metadata. Never persist these as user saves.
+#define TEMP_BASE 10000
+#define TEMP_SIZE 65536
+static struct {char name[512]; uint32_t size; uint8_t data[TEMP_SIZE];} scratch[32];
+static unsigned file_length(int i) {
+    return i>=TEMP_BASE?scratch[i-TEMP_BASE].size:disc_length(i);
+}
 static File *file_for(uint32_t handle) {
     unsigned i=handle-FILE_BASE;
     return i<FILE_COUNT && descriptors[i].used?&descriptors[i]:NULL;
@@ -36,11 +43,30 @@ static void open_file(int create) {
     int index=disc_index(rel);
     if ((options&1) && (!*rel || !strncasecmp(rel,"Device/Harddisk0/Partition",26) ||
                         (rel[1]==':' && !rel[2]))) index=-2;
+    unsigned info=1;
+    if (index==-1 && (!strncasecmp(rel,"Device/Harddisk0/Partition",26) ||
+        (*rel && rel[1]==':' && strchr("TtUuZz",*rel)))) {
+        unsigned mode=create?arg(7):1;
+        for (int i=0;i<32;i++) {
+            if (scratch[i].name[0] && !strcasecmp(scratch[i].name,rel)) {
+                if (mode==2) return complete_io(io,0xc0000035,0,count);
+                if (!mode || mode>=4) {scratch[i].size=0;info=3;}
+                index=TEMP_BASE+i;
+                break;
+            }
+            if (!scratch[i].name[0] && mode!=1 && mode!=4) {
+                strcpy(scratch[i].name,rel);
+                index=TEMP_BASE+i;
+                info=2;
+                break;
+            }
+        }
+    }
     if (index==-1) return complete_io(io,0xc0000034,0,count);
     for (unsigned i=0;i<FILE_COUNT;i++) if (!descriptors[i].used) {
         descriptors[i]=(File){1,index,0};
         MEM32(out)=FILE_BASE+i;
-        return complete_io(io,0,1,count);
+        return complete_io(io,0,info,count);
     }
     complete_io(io,0xc0000017,0,count);
 }
@@ -60,10 +86,13 @@ static void nt_read(void) {
     if (arg(1)||arg(2)) halt_at("Async read",arg(0));
     uint32_t pos=offset?MEM32(offset):f->pos;
     if (pos==0xfffffffe) pos=f->pos;
-    unsigned length=disc_length(f->index);
+    unsigned length=file_length(f->index);
     if (pos>=length) return complete_io(io,0xc0000011,0,8);
     if (n>length-pos) n=length-pos;
-    if ((uint64_t)buf+n>0x4000000 || !read_asset(f->index,pos,(void*)XBOX_PTR(buf),n))
+    if ((uint64_t)buf+n>0x4000000) return complete_io(io,0xc000000d,0,8);
+    if (f->index>=TEMP_BASE)
+        memcpy((void*)XBOX_PTR(buf),scratch[f->index-TEMP_BASE].data+pos,n);
+    else if (!read_asset(f->index,pos,(void*)XBOX_PTR(buf),n))
         return complete_io(io,0xc000000d,0,8);
     f->pos=pos+n;
     complete_io(io,0,n,8);
@@ -91,7 +120,7 @@ static void nt_information(void) {
         return complete_io(io,0,8,5);
     }
     if (arg(4)!=5 || arg(3)<24) return complete_io(io,0xc0000003,0,5);
-    uint32_t n=f->index<0?0:disc_length(f->index);
+    uint32_t n=f->index<0?0:file_length(f->index);
     MEM32(p)=(n+2047)&~2047u;
     MEM32(p+4)=MEM32(p+12)=0;
     MEM32(p+8)=n;
@@ -102,3 +131,35 @@ static void nt_information(void) {
 
 
 
+
+static void nt_write(void) {
+    File *f=file_for(arg(0));
+    unsigned io=arg(4),buf=arg(5),n=arg(6),off=arg(7);
+    if (!f || f->index<TEMP_BASE) return complete_io(io,0xc0000022,0,8);
+    unsigned id=f->index-TEMP_BASE;
+    uint32_t pos=off?MEM32(off):f->pos;
+    if (pos==UINT32_MAX) pos=scratch[id].size;
+    if (pos==0xfffffffe) pos=f->pos;
+    if ((uint64_t)pos+n>TEMP_SIZE || (uint64_t)buf+n>0x4000000)
+        return complete_io(io,0xc000007f,0,8);
+    if (pos>scratch[id].size)
+        memset(scratch[id].data+scratch[id].size,0,pos-scratch[id].size);
+    memcpy(scratch[id].data+pos,(void*)XBOX_PTR(buf),n);
+    f->pos=pos+n;
+    if (scratch[id].size<f->pos) scratch[id].size=f->pos;
+    complete_io(io,0,n,8);
+}
+static void nt_set_information(void) {
+    File *f=file_for(arg(0));
+    if (!f) return complete_io(arg(1),0xc0000008,0,5);
+    if (arg(4)==14 && arg(3)>=8) f->pos=MEM32(arg(2));
+    else if (arg(4)!=4) return complete_io(arg(1),0xc0000003,0,5);
+    complete_io(arg(1),0,0,5);
+}
+static void system_time(void) {
+    uint64_t t=127750176000000000ull+elapsed;
+    uint32_t p=arg(0);
+    MEM32(p)=t;
+    MEM32(p+4)=t>>32;
+    finish(0,1);
+}
