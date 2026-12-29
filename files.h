@@ -73,6 +73,7 @@ static void open_file(int create) {
     int index=disc_index(rel);
     if ((options&1) && (!*rel || !strncasecmp(rel,"Device/Harddisk0/Partition",26) ||
                         (rel[1]==':' && (!rel[2] || !strcmp(rel+2,"/"))))) index=-2;
+    if (index==-2 && *rel) index=-6; // utility volumes are not the disc root
     if (options&1) for (unsigned j=1;j<4;j++) {
         size_t len=strlen(folders[j])-1;
         if (!strncasecmp(rel,folders[j],len) && (!rel[len] || !strcmp(rel+len,"/"))) index=-2-(int)j;
@@ -260,6 +261,7 @@ static void fs_control(void) {
 static void query_directory(void) {
     File *dir=file_for(arg(0));
     unsigned io=arg(4),out=arg(5),cap=arg(6);
+    if (dir && dir->index==-6) return complete_io(io,0x80000006,0,10);
     if (!dir || dir->index>-2 || dir->index<-5 || arg(7)!=1) return complete_io(io,0xc000000d,0,10);
     if (arg(9)) dir->pos=0;
     char pattern[256]="*";
@@ -283,6 +285,7 @@ static void query_directory(void) {
     }
     complete_io(io,0x80000006,0,10);
 }
+
 
 
 
