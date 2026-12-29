@@ -180,6 +180,8 @@ ECL_EXPORT void FrameAdvance(uint64_t frame) {
         started=1;
         const char *report=boot(ram);
         fprintf(stderr,"NGB boot: %s\n",report);
+        extern const char *video_info(void);
+        line(470,video_info(),0xff87dfbc);
         line(360,report,0xfff0ac88);
     }
 }
@@ -193,6 +195,7 @@ ECL_EXPORT const char *GetMemoryDomainName(int i) {return i?NULL:"RAM";}
 ECL_EXPORT uint8_t *GetMemoryDomainPtr(int i) {return i?NULL:ram;}
 ECL_EXPORT int64_t GetMemoryDomainSize(int i) {return i?0:RAM_SIZE;}
 ECL_EXPORT int GetMemoryDomainWritable(int i) {return 0;}
+
 
 
 

@@ -19,17 +19,18 @@ config=dict(coreName='ngbrecomp',kind='game',systemId='NGB',
     audio=dict(samplesPerFrame=800,channels=2,rate=48000,get='GetAudio'),
     input=dict(name=controller,buttons=buttons,axes=[],
                mnemonics=dict(zip([s[3:] for s in buttons],'UDLRABXYkwSbl r'.replace(' ','')))),
-    settings=[],firmware=[])
+    settings=[dict(name="renderer",display="renderer",type="enum",options=["vulkan-hw"],default="vulkan-hw")],firmware=[])
 files={'waterbox.config':config,
        'build.json':dict(version=version,source=dict(commit=revision('.'),origin=url,dirty=False),
                          guestKit=dict(name='miniBox',commit=revision('kit')),
                          upstream=dict(name='ngbrecomp',pin=revision('upstream'))),
        'file_slots.json':dict(slots=[dict(id='disc',title='disc.title',min=1,max=1,
                                            formats=['iso'],help='disc.help')]),
-       'languages/en.json':dict(texts={'disc.title':'Xbox ISO','disc.help':'Ninja Gaiden Black USA (5443000D). Disc diagnostics only.'})}
+       'languages/en.json':dict(texts={'renderer':'Renderer','disc.title':'Xbox ISO','disc.help':'Ninja Gaiden Black USA (5443000D). Disc diagnostics only.'})}
 with ZipFile('build/ngbrecomp.chimeraCore','w',ZIP_DEFLATED) as z:
     for name,obj in files.items():
         z.writestr(name,json.dumps(obj,indent=2))
     z.write('build/core.wbx','core.wbx')
     z.writestr('LICENSES.md','\n\n'.join(Path(p).read_text() for p in
         ['upstream/LICENSE','upstream/THIRD_PARTY.md','kit/LICENSE','kit/NOTICE','/usr/share/doc/libxxhash-dev/copyright']))
+
