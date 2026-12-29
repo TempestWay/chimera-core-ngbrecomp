@@ -2,7 +2,7 @@
 extern void ngb_ctx_switch(void **save,void *load);
 enum { LIMIT=16, BASE=0xbeef0001u };
 typedef struct {
-    void *sp;
+    void *sp; uint8_t *host; unsigned closed;
     RecompRegs regs;
     unsigned object,level,suspended,done,waiting,priority,boost;
     uint64_t wake;
@@ -54,8 +54,19 @@ static void worker(void) {
     terminate_task();
 }
 static void start_thread(void) {
-    if (arg(9)!=0x3298ad || count>=LIMIT) halt_at("Thread entry",arg(9));
-    unsigned id=count++,a=arg(5),b=arg(6);
+    unsigned slot=count;
+    for(unsigned i=1;i<count;i++) if(tasks[i].closed && tasks[i].done && i!=active) {
+        Task *old=tasks+i;
+        unsigned base=old->object/PAGE-1;
+        for(unsigned j=base;j<PAGES && owner[j]==base;j++)
+            owner[j]=protection[j]=persistent[j]=committed[j]=0;
+        free(old->host);
+        *old=(Task){0};
+        slot=i;
+        break;
+    }
+    if (arg(9)!=0x3298ad || slot>=LIMIT) halt_at("Thread entry",arg(9));
+    unsigned id=slot,a=arg(5),b=arg(6); if (id==count) count++;
     Task *t=tasks+id;
     if (arg(0)) MEM32(arg(0))=BASE+id;
     if (arg(4)) MEM32(arg(4))=id+1;
@@ -66,7 +77,7 @@ static void start_thread(void) {
         worker();
         return;
     }
-    unsigned size=arg(2)<65536?65536:arg(2);
+    unsigned size=arg(2)<16384?16384:arg(2);
     if (size>0x400000 || arg(3)>PAGE) halt_at("Thread stack",size);
     unsigned fs=allocate_pages(size+3*PAGE,0,UINT32_MAX,PAGE,4);
     uint8_t *host=calloc(1,2097152);
@@ -75,7 +86,7 @@ static void start_thread(void) {
     uint64_t *sp=(uint64_t*)(host+2097152)-9;
     sp[0]=0x037f00001f80ull;
     sp[7]=(uintptr_t)worker;
-    t->sp=sp;
+    t->sp=sp; t->host=host;
     t->suspended=!!arg(7);
     t->object=fs+PAGE;
     unsigned tls=fs+2*PAGE,stack=fs+3*PAGE+size-12;
@@ -144,6 +155,7 @@ static void wait_for(unsigned n){
 }
 static void wait_short(void){wait_for(3);}
 static void wait_ex(void){wait_for(4);}
+
 
 
 

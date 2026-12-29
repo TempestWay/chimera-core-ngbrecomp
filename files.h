@@ -108,7 +108,7 @@ static void open_file(int create) {
 static void nt_open(void) {open_file(0);}
 static void nt_create(void) {open_file(1);}
 static void nt_close(void) {
-    if (arg(0)-BASE<count) return finish(0,1);
+    if (arg(0)-BASE<count) {tasks[arg(0)-BASE].closed=1;return finish(0,1);}
     if (arg(0)-0x6000<128) {events[arg(0)-0x6000].valid=0;return finish(0,1);}
     if (arg(0)-0x5000u<16) return finish(0,1);
     File *f=file_for(arg(0));
@@ -320,6 +320,7 @@ static void query_directory(void) {
     }
     complete_io(io,0x80000006,0,10);
 }
+
 
 
 
