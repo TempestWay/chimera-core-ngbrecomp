@@ -243,10 +243,12 @@ ECL_EXPORT int GetMemoryDomainWritable(int i) {return 0;}
 
 void ngb_frame(uint32_t *src,unsigned w,unsigned h) {
     if (!w || !h) return;
+    static unsigned copies; if (copies++<8) fprintf(stderr,"NGB frame %u x %u\n",w,h);
     unsigned width=w*H/h;
     if (width>W) width=W;
     memset(screen,0,sizeof screen);
     for (unsigned y=0;y<H;y++) for(unsigned x=0;x<width;x++)
         screen[y][(W-width)/2+x]=src[(y*h/H)*w+x*w/width]|0xff000000u;
 }
+
 
