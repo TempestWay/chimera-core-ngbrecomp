@@ -92,11 +92,28 @@ int recomp_capture_entry(uint32_t va) {
         } else pending=0;
     }
     if (va==0x2fe1d0 && !(frame_id%60)) fprintf(stderr,"Stage task %08x input %x\n",MEM32(g_esp),MEM32(0xd219a8));
+    // CRI may poll between submission and transition to reading. If the
+    // matching child has already delivered every sector to this destination,
+    // resume the parent via its original completion path (sub_00330930).
+    if (va==0x330930) {
+        uint32_t req=MEM32(g_esp+4);
+        if (req>=0xc26e60 && req<0xc27ee8 && MEM8(req+1)==1 && !MEM8(req+3)) {
+            uint32_t child=MEM32(req+4),stream=MEM32(req+8),n=MEM32(req+0x1c);
+            if (child && stream && n && n<=32768 &&
+                MEM8(child+1)==3 && MEM32(child+4)==stream &&
+                MEM32(child+0x58)==MEM32(req+0x14)+n &&
+                MEM32(stream+0x1c)==MEM32(req+0x24) &&
+                MEM32(stream+0x28)==n*2048 && MEM32(req+0x28)==n*2048) {
+                fprintf(stderr,"CRI completed read %08x sectors %u\n",req,n);
+                MEM8(req+1)=2;
+            }
+        }
+    }
     last=va;
     ++calls;
     // Do not preempt XDK/CRI while a request is being published. Kernel
     // waits and the frame boundary still yield to the streaming workers.
-    if (!(calls%1024) && (va<0x330000 || va>=0x33f900 || frame_id<2)) quantum();
+    if (!(calls%1024) && (!MEM32(0x45f5d4) || frame_id<2)) quantum();
     if (calls>4000000) halt_at("Budget",va);
     return 0;
 }
@@ -568,6 +585,7 @@ int xbox_guest_set_event(uint32_t handle) {
 
 
 void ngb_wait_us(int64_t us){if (us>0) elapsed+=(uint64_t)us*10;}
+
 
 
 
