@@ -13,7 +13,7 @@
 
 static Image dvd;
 static uint32_t sectors[NGB_MANIFEST_COUNT];
-static uint8_t *ram;
+static uint8_t *ram,*xbe;
 static const char *error;
 static char detail[512];
 static int folders;
@@ -104,10 +104,22 @@ static int load_xbe(void) {
     }
     ok=1;
 done:
-    free(b);
+    if (ok) xbe=b; else free(b);
     return ok;
 }
 
+int section_ref(uint32_t address,int load) {
+    uint32_t table=le32(xbe+0x120);
+    if (address-table>=16*56 || (address-table)%56) return 0;
+    const uint8_t *s=xbe+address-0x10000;
+    uint32_t count=le32(ram+address+24);
+    if (load && !count && !(le32(s)&2))
+        memcpy(ram+le32(s+4),xbe+le32(s+12),le32(s+16));
+    if (load) count++;
+    else if (count) count--;
+    memcpy(ram+address+24,&count,4);
+    return 1;
+}
 #define W 960
 #define H 540
 static uint32_t screen[H][W];
@@ -181,6 +193,7 @@ ECL_EXPORT const char *GetMemoryDomainName(int i) {return i?NULL:"RAM";}
 ECL_EXPORT uint8_t *GetMemoryDomainPtr(int i) {return i?NULL:ram;}
 ECL_EXPORT int64_t GetMemoryDomainSize(int i) {return i?0:RAM_SIZE;}
 ECL_EXPORT int GetMemoryDomainWritable(int i) {return 0;}
+
 
 
 

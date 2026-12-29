@@ -88,6 +88,42 @@ static int read_string(uint32_t desc,char *out,unsigned size) {
     return 1;
 }
 #include "files.h"
+extern int section_ref(uint32_t address,int load);
+static void load_section(void) {finish(section_ref(arg(0),1)?0:0xc000000d,1);}
+static void unload_section(void) {finish(section_ref(arg(0),0)?0:0xc000000d,1);}
+static void equal_string(void) {
+    uint32_t a=arg(0),b=arg(1),fold=arg(2),n=MEM16(a);
+    if (n!=MEM16(b)) return finish(0,3);
+    uint32_t x=MEM32(a+4),y=MEM32(b+4);
+    for (unsigned i=0;i<n;i++) {
+        unsigned left=MEM8(x+i),right=MEM8(y+i);
+        if (fold && left>='A' && left<='Z') left+=32;
+        if (fold && right>='A' && right<='Z') right+=32;
+        if (left!=right) return finish(0,3);
+    }
+    finish(1,3);
+}
+static void open_link(void) {
+    char name[128];
+    uint32_t out=arg(0),obj=arg(1);
+    if (!out || !obj || !read_string(MEM32(obj+4),name,sizeof name))
+        return finish(0xc000000d,2);
+    for (unsigned i=0;i<16;i++) if (!strcasecmp(links[i].name,name)) {
+        MEM32(out)=0x5000+i;
+        return finish(0,2);
+    }
+    finish(0xc0000034,2);
+}
+static void query_link(void) {
+    unsigned i=arg(0)-0x5000,out=arg(1),len=arg(2);
+    if (i>=16 || !links[i].name[0]) return finish(0xc0000008,3);
+    unsigned n=strlen(links[i].target),ptr=MEM32(out+4);
+    if (len) MEM32(len)=n;
+    if (n>MEM16(out+2) || (uint64_t)ptr+n>0x4000000) return finish(0xc0000023,3);
+    memcpy((void*)XBOX_PTR(ptr),links[i].target,n);
+    MEM16(out)=n;
+    finish(0,3);
+}
 static void create_link(void) {
     char name[128],target[256];
     if (!read_string(arg(0),name,sizeof name) || !read_string(arg(1),target,sizeof target))
@@ -201,6 +237,11 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
         case 127: return frequency;
         case 301: return bridge_RtlNtStatusToDosError;
         case 24: return query_setting;
+        case 203: return open_link;
+        case 215: return query_link;
+        case 279: return equal_string;
+        case 327: return load_section;
+        case 328: return unload_section;
         case 269: return compare_ulong;
         case 289: return ansi_string;
         case 47: return register_shutdown;
@@ -227,6 +268,8 @@ const char *boot(uint8_t *memory) {
     MEM32(0x4028)=0x760000;
     MEM32(0x760028)=0x700000;
     kernel_data_init();
+    strcpy(links[0].name,"\\??\\D:");
+    strcpy(links[0].target,"\\Device\\CdRom0");
     for (unsigned i=0;i<IMPORTS;i++) {
         uint32_t ptr=0x3e1420+4*i;
         ordinal[i]=MEM32(ptr)&0x7fffffff;
@@ -242,6 +285,7 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
+
 
 
 

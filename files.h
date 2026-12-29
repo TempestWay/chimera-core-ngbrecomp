@@ -45,6 +45,7 @@ static void open_file(int create) {
 static void nt_open(void) {open_file(0);}
 static void nt_create(void) {open_file(1);}
 static void nt_close(void) {
+    if (arg(0)-0x5000u<16) return finish(0,1);
     File *f=file_for(arg(0));
     if (!f) return finish(0xc0000008,1);
     f->used=0;
@@ -96,4 +97,5 @@ static void nt_information(void) {
     MEM32(p+20)=f->index<0?256:0;
     complete_io(io,0,24,5);
 }
+
 
