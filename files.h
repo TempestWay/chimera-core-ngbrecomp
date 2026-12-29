@@ -114,6 +114,17 @@ static void nt_information(void) {
     File *f=file_for(arg(0));
     uint32_t io=arg(1),p=arg(2);
     if (!f) return complete_io(io,0xc0000008,0,5);
+    if ((arg(4)==34 && arg(3)>=56) || (arg(4)==4 && arg(3)>=40)) {
+        unsigned bytes=arg(4)==4?40:56;
+        unsigned n=f->index<0?0:file_length(f->index);
+        for (unsigned i=0;i<bytes;i+=4) MEM32(p+i)=0;
+        if (bytes==56) {
+            MEM32(p+32)=(n+2047)&~2047u;
+            MEM32(p+40)=n;
+        }
+        MEM32(p+bytes-8)=f->index<0?0x10:0x80;
+        return complete_io(io,0,bytes,5);
+    }
     if (arg(4)==14 && arg(3)>=8) {
         MEM32(p)=f->pos;
         MEM32(p+4)=0;
@@ -149,6 +160,9 @@ static void nt_write(void) {
     if (scratch[id].size<f->pos) scratch[id].size=f->pos;
     complete_io(io,0,n,8);
 }
+static void nt_flush(void) {
+    complete_io(arg(1),file_for(arg(0))?0:0xc0000008,0,2);
+}
 static void nt_set_information(void) {
     File *f=file_for(arg(0));
     if (!f) return complete_io(arg(1),0xc0000008,0,5);
@@ -163,3 +177,4 @@ static void system_time(void) {
     MEM32(p+4)=t>>32;
     finish(0,1);
 }
+
