@@ -38,7 +38,12 @@ int recomp_capture_entry(uint32_t va) {
 void recomp_spin_pause(uint32_t va) {halt_at("Spin",va);}
 void recomp_unimpl(const char *s,uint32_t va) {halt_at("Instruction",va);}
 void recomp_icall_fail_log(uint32_t va) {halt_at("Indirect",va);}
-void recomp_icall_not_code_log(uint32_t va) {halt_at("Target",va);}
+// The generated ICALL macro drops non-code targets and repairs ESP.
+void recomp_icall_not_code_log(uint32_t va) {
+    static unsigned rejected;
+    if (++rejected>16) halt_at("Repeated invalid call",va);
+    fprintf(stderr,"Rejected data address %08x after %08x\n",va,last);
+}
 void recomp_debug_service(uint32_t svc,uint32_t arg) {halt_at("Debug",svc);}
 uint32_t xbox_PortIn(uint32_t p,int n) {halt_at("Port read",p);}
 void xbox_PortOut(uint32_t p,uint32_t v,int n) {halt_at("Port write",p);}
@@ -219,7 +224,7 @@ static void initialize_lock(void) {
 recomp_func_t recomp_lookup_kernel(uint32_t va) {
     uint32_t off=va-THUNKS;
     if (off>=IMPORTS*4 || (off&3)) return NULL;
-    fprintf(stderr,"[%08x] kernel %u at esp=%08x\n",last,ordinal[off/4],g_esp);
+    if (ordinal[off/4]!=277 && ordinal[off/4]!=294) fprintf(stderr,"[%08x] kernel %u at esp=%08x\n",last,ordinal[off/4],g_esp);
     switch (ordinal[off/4]) {
         case 128: return system_time;
         case 226: return nt_set_information;
@@ -310,6 +315,7 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
+
 
 
 
