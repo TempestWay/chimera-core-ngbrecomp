@@ -28,7 +28,9 @@ uintptr_t ngb_address(uint32_t va) {
     halt_at("Unmapped",va);
 }
 
+static void advance_timers(void);
 int recomp_capture_entry(uint32_t va) {
+    advance_timers();
     last=va;
     if (++calls>100000) halt_at("Budget",va);
     return 0;
@@ -73,6 +75,7 @@ static void finish(uint32_t value,unsigned count) {
     g_esp+=4+4*count;
 }
 #include "vm.h"
+#include "timer.h"
 #include "status.h"
 #include <strings.h>
 static struct {char name[128],target[256];} links[16];
@@ -180,6 +183,11 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
     uint32_t off=va-THUNKS;
     if (off>=IMPORTS*4 || (off&3)) return NULL;
     switch (ordinal[off/4]) {
+        case 97: return cancel_timer;
+        case 129: return raise_dpc;
+        case 149: return set_timer;
+        case 150: return set_timer_ex;
+        case 160: case 161: return change_level;
         case 67: return create_link;
         case 69: return delete_link;
         case 126: return counter;
@@ -227,6 +235,7 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
+
 
 
 
