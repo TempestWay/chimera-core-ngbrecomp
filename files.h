@@ -12,7 +12,7 @@ static File descriptors[FILE_COUNT];
 // In-memory files for startup metadata. Never persist these as user saves.
 #define TEMP_BASE 10000
 #define TEMP_SIZE 65536
-static struct {char name[512]; uint32_t size; uint8_t data[TEMP_SIZE];} scratch[32];
+static struct {char name[512]; uint32_t size; uint8_t data[TEMP_SIZE];} scratch[256];
 #include "disk.h"
 // Raw volumes store only touched blocks. No multi-gigabyte backing file.
 static uint8_t *blocks[6][0x465400/128+1];
@@ -82,7 +82,7 @@ static void open_file(int create) {
     if (index==-1 && (!strncasecmp(rel,"Device/Harddisk0/Partition",26) ||
         (*rel && rel[1]==':' && strchr("TtUuZz",*rel)))) {
         unsigned mode=create?arg(7):1;
-        for (int i=0;i<32;i++) {
+        for (int i=0;i<256;i++) {
             if (scratch[i].name[0] && !strcasecmp(scratch[i].name,rel)) {
                 if (mode==2) return complete_io(io,0xc0000035,0,count);
                 if (!mode || mode>=4) {scratch[i].size=0;info=3;}
@@ -320,6 +320,7 @@ static void query_directory(void) {
     }
     complete_io(io,0x80000006,0,10);
 }
+
 
 
 

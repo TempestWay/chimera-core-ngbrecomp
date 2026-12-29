@@ -55,10 +55,12 @@ static void worker(void) {
 }
 static void start_thread(void) {
     // Reclaim completed stacks even if XAPI still holds a handle to query
-    // the object's exit status. The object itself stays until handle close.
+    // the object's exit status. Keep its final state in kernel storage until handle close.
     for(unsigned i=1;i<count;i++) if(tasks[i].done && tasks[i].host && i!=active) {
         unsigned base=tasks[i].object/PAGE-1;
-        for(unsigned j=base+2;j<PAGES && owner[j]==base;j++)
+        memcpy(retired[i],(void*)XBOX_PTR(tasks[i].object),PAGE);
+        tasks[i].object=RETIRED+i*PAGE;
+        for(unsigned j=base;j<PAGES && owner[j]==base;j++)
             owner[j]=protection[j]=persistent[j]=committed[j]=0;
         free(tasks[i].host);
         tasks[i].host=NULL;
@@ -66,10 +68,6 @@ static void start_thread(void) {
     unsigned slot=count;
     for(unsigned i=1;i<count;i++) if(tasks[i].closed && tasks[i].done && i!=active) {
         Task *old=tasks+i;
-        unsigned base=old->object/PAGE-1;
-        for(unsigned j=base;j<PAGES && owner[j]==base;j++)
-            owner[j]=protection[j]=persistent[j]=committed[j]=0;
-        free(old->host);
         *old=(Task){0};
         slot=i;
         break;
@@ -164,6 +162,7 @@ static void wait_for(unsigned n){
 }
 static void wait_short(void){wait_for(3);}
 static void wait_ex(void){wait_for(4);}
+
 
 
 
