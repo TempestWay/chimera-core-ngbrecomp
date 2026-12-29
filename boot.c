@@ -73,6 +73,40 @@ static void finish(uint32_t value,unsigned count) {
     g_esp+=4+4*count;
 }
 #include "vm.h"
+static void query_setting(void) {
+    uint32_t key=arg(0), type=arg(1), dest=arg(2), n=arg(3), len=arg(4);
+    if (!dest || n>4096 || (uint64_t)dest+n>0x4000000) return finish(0xc000000d,5);
+    uint32_t value=0;
+    switch (key) {
+        case 0: value=(uint32_t)-300; break;
+        case 7: case 0x12: case 0x103: value=1; break;
+        case 8: value=0x80000; break;
+        case 0x104: value=0x00400100; break;
+    }
+    if (type) MEM32(type)=4;
+    if (key==0xff || key==0xffff) {
+        memset((void*)XBOX_PTR(dest),0,n);
+        if (len) MEM32(len)=n;
+    } else {
+        if (len) MEM32(len)=4;
+        if (n<4) return finish(0xc0000023,5);
+        MEM32(dest)=value;
+    }
+    finish(0,5);
+}
+static void ansi_string(void) {
+    uint32_t out=arg(0),ptr=arg(1),n=0;
+    if (ptr) while (n<65534 && MEM8(ptr+n)) n++;
+    MEM16(out)=n;
+    MEM16(out+2)=ptr?n+1:0;
+    MEM32(out+4)=ptr;
+    finish(0,2);
+}
+static void compare_ulong(void) {
+    uint32_t ptr=arg(0),n=arg(1)&~3u,value=arg(2),i=0;
+    while (i<n && MEM32(ptr+i)==value) i+=4;
+    finish(i,3);
+}
 static void register_shutdown(void) {
     // No shutdown callbacks are run during the boot probe.
     finish(0,2);
@@ -102,6 +136,9 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
     uint32_t off=va-THUNKS;
     if (off>=IMPORTS*4 || (off&3)) return NULL;
     switch (ordinal[off/4]) {
+        case 24: return query_setting;
+        case 269: return compare_ulong;
+        case 289: return ansi_string;
         case 47: return register_shutdown;
         case 107: return initialize_dpc;
         case 113: return initialize_timer;
@@ -141,6 +178,7 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
+
 
 
 
