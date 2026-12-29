@@ -78,6 +78,20 @@ int recomp_capture_entry(uint32_t va) {
             MEM32(fence)=MEM32(dev+0x2c);
     }
     if (calls>=3999990) fprintf(stderr,"Call %08x from %08x esp=%08x\n",va,MEM32(g_esp),g_esp);
+    // Keep a request to advance the chapter card while assets finish loading.
+    static unsigned pending;
+    if (va==0x30de40) {
+        unsigned player=MEM8(0xdb932e);
+        if (player<4 && MEM8(0xdb9894)==1 && MEM32(0x8db028)==3 && MEM32(0x8daf24)) {
+            unsigned pad=0xd219a8+player*0x78;
+            if (MEM32(pad)&0x510) pending=1;
+            if (pending && !MEM8(0xd52f2d)) {
+                MEM32(pad)|=0x100;
+                if (!(frame_id%30)) fprintf(stderr,"Chapter confirm %u\n",frame_id);
+            }
+        } else pending=0;
+    }
+    if (va==0x2fe1d0 && !(frame_id%60)) fprintf(stderr,"Stage task %08x input %x\n",MEM32(g_esp),MEM32(0xd219a8));
     last=va;
     if (!(++calls%1024)) quantum(); if (calls>4000000) halt_at("Budget",va);
     return 0;
@@ -550,6 +564,7 @@ int xbox_guest_set_event(uint32_t handle) {
 
 
 void ngb_wait_us(int64_t us){if (us>0) elapsed+=(uint64_t)us*10;}
+
 
 
 

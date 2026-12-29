@@ -2,7 +2,7 @@
 
 Não ofereço suporte nem me responsabilizo pelo uso do código.
 
-**Experimental, ainda sem gameplay.** O core inicia o código recompilado de Ninja Gaiden Black USA (5443000D) e mostra onde a execução para. O jogo chega à tela de título no Chimera 414da0c9 com Vulkan e responde a Start e A. O renderizador D3D8 usa a ponte Vulkan do miniBox. O mixer DirectSound fornece blocos estéreo de 800 amostras. Os dois analógicos e os botões digitais são enviados à rotina de leitura do controle. Imagem, áudio e controle ainda precisam de validação em jogo. Start + Back avança um vídeo Sofdec em reprodução. As gravações são temporárias e descartadas ao encerrar a sessão.
+**Experimental, ainda sem gameplay.** O core inicia o código recompilado de Ninja Gaiden Black USA (5443000D) e mostra onde a execução para. O jogo chega à abertura do primeiro capítulo no Chimera 414da0c9 com Vulkan e responde a Start e A. O renderizador D3D8 usa a ponte Vulkan do miniBox. O mixer DirectSound fornece blocos estéreo de 800 amostras. Os dois analógicos e os botões digitais são enviados à rotina de leitura do controle. Imagem, áudio e controle ainda precisam de validação em jogo. Start + Back avança um vídeo Sofdec em reprodução. As gravações são temporárias e descartadas ao encerrar a sessão.
 
 ## Teste
 
@@ -19,6 +19,7 @@ Mantenha o repositório privado. A pasta `generated` contém código derivado do
 A tradução gerou 11.370 funções em `generated` e mais 71 em `stock.c`. Para essas 71 rotinas usamos a lógica original em vez das modificações de desktop. O upstream fornece outras 138 implementações para Direct3D, DirectSound e fibras. O gerador também relatou 176 destinos sem função identificada e 181 instruções sem tradução. O teste usa threads cooperativas e um subconjunto das chamadas de kernel.
 
 Integração GPLv3. Fonte Noto Sans Bold sob SIL OFL 1.1.
+
 
 
 
