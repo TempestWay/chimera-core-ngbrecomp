@@ -96,7 +96,7 @@ int recomp_capture_entry(uint32_t va) {
     ++calls;
     // Do not preempt XDK/CRI while a request is being published. Kernel
     // waits and the frame boundary still yield to the streaming workers.
-    if (!(calls%1024) && (va<0x320000 || !frame_id)) quantum();
+    if (!(calls%1024) && (va<0x330000 || va>=0x33f900 || frame_id<2)) quantum();
     if (calls>4000000) halt_at("Budget",va);
     return 0;
 }
@@ -568,6 +568,7 @@ int xbox_guest_set_event(uint32_t handle) {
 
 
 void ngb_wait_us(int64_t us){if (us>0) elapsed+=(uint64_t)us*10;}
+
 
 
 
