@@ -62,7 +62,10 @@ int d3d_hook(int fn) {
     fprintf(stderr,"D3D %s\n",d3d_funcs[fn].name);
     return 0;
 }
-void d3d_after(int fn) {}
+extern void frame_boundary(void);
+void d3d_after(int fn) {
+    if (fn==D3DF_D3DDevice_Swap) frame_boundary();
+}
 int xbox_OhciRead32(uint32_t va,uint32_t *value) {return 0;}
 int xbox_OhciWrite32(uint32_t va,uint32_t value) {return 0;}
 // Static translation without a separate NV2A render thread.
@@ -73,3 +76,4 @@ extern _Noreturn void halt_at(const char *,uint32_t);
 void nv2a_vk_wait_progress(const uint32_t *word,uint32_t put,uint32_t ahead) {halt_at("GPU wait",put);}
 void nv2a_vk_wait_dma_get(uint32_t put,uint32_t ahead) {halt_at("DMA wait",put);}
 void d3d_visibility_hook(void) { /* The original visibility routine runs next. */ }
+

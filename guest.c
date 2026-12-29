@@ -174,16 +174,34 @@ ECL_EXPORT int Init(void) {
 }
 ECL_EXPORT void SetButton(int index,int down) {}
 extern const char *boot(uint8_t *memory);
-static int started;
+extern void ngb_ctx_switch(void **save,void *load);
+static void *host_sp,*game_sp;
+static int stopped;
+static _Alignas(16) uint64_t game_stack[1024*1024];
+static unsigned swaps;
+void frame_boundary(void) {
+    fprintf(stderr,"NGB swap %u\n",++swaps);
+    ngb_ctx_switch(&game_sp,host_sp);
+}
+static void run_game(void) {
+    const char *report=boot(ram);
+    fprintf(stderr,"NGB boot: %s\n",report);
+    extern const char *video_info(void);
+    line(470,video_info(),0xff87dfbc);
+    line(360,report,0xfff0ac88);
+    stopped=1;
+    ngb_ctx_switch(&game_sp,host_sp);
+    abort();
+}
 ECL_EXPORT void FrameAdvance(uint64_t frame) {
-    if (!started) {
-        started=1;
-        const char *report=boot(ram);
-        fprintf(stderr,"NGB boot: %s\n",report);
-        extern const char *video_info(void);
-        line(470,video_info(),0xff87dfbc);
-        line(360,report,0xfff0ac88);
+    if (stopped) return;
+    if (!game_sp) {
+        uint64_t *sp=game_stack+1024*1024-9;
+        sp[0]=0x037f00001f80ull;
+        sp[7]=(uintptr_t)run_game;
+        game_sp=sp;
     }
+    ngb_ctx_switch(&host_sp,game_sp);
 }
 ECL_EXPORT uint32_t *GetVideoBgra(void) {return screen[0];}
 ECL_EXPORT int GetVideoWidth(void) {return W;}
@@ -195,6 +213,7 @@ ECL_EXPORT const char *GetMemoryDomainName(int i) {return i?NULL:"RAM";}
 ECL_EXPORT uint8_t *GetMemoryDomainPtr(int i) {return i?NULL:ram;}
 ECL_EXPORT int64_t GetMemoryDomainSize(int i) {return i?0:RAM_SIZE;}
 ECL_EXPORT int GetMemoryDomainWritable(int i) {return 0;}
+
 
 
 

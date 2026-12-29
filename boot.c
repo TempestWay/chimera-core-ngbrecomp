@@ -334,6 +334,21 @@ static void vector_for_interrupt(void) {
     if (arg(1)) MEM8(arg(1))=arg(0);
     finish(arg(0),2);
 }
+static void wait_object(void) {
+    unsigned p=arg(0);
+    if (p==0x3d5f20+0x1dbc) {
+        elapsed+=166667;
+        MEM32(p+4)=1;
+    }
+    if (!MEM32(p+4)) halt_at("Wait object",p);
+    if (MEM8(p)==1) MEM32(p+4)=0;
+    finish(0,5);
+}
+static void set_event(void) {
+    unsigned p=arg(0),old=MEM32(p+4);
+    MEM32(p+4)=1;
+    finish(old,3);
+}
 static void register_shutdown(void) {
     // No shutdown callbacks are run during the boot probe.
     finish(0,2);
@@ -386,6 +401,8 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
         case 3: return display_mode;
         case 4: return av_set;
         case 168: return gpu_claim;
+        case 159: return wait_object;
+        case 145: return set_event;
         case 46: return pci_config;
         case 99: return delay_thread;
         case 151: return stall_cpu;
