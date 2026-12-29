@@ -108,6 +108,35 @@ static void finish(uint32_t value,unsigned count) {
     g_esp+=4+4*count;
 }
 #include "vm.h"
+static uint32_t av_mode,saved_display,framebuffer,pitch;
+static void av_get(void) {finish(saved_display,0);}
+static void av_set(void) {saved_display=arg(0);finish(0,1);}
+static void av_encoder(void) {
+    uint32_t option=arg(1),out=arg(3),value=0;
+    switch (option) {
+        case 1: value=av_mode;break;
+        case 2: av_mode=arg(2);break;
+        case 6: value=0x00480104;break;
+        case 8: value=4;break;
+        case 9: case 14: value=0x57;break;
+    }
+    if (out) MEM32(out)=value;
+    finish(0,4);
+}
+static void display_mode(void) {
+    av_mode=arg(2);
+    pitch=arg(4);
+    framebuffer=arg(5);
+    fprintf(stderr,"Display mode %08x pitch %u base %08x\n",av_mode,pitch,framebuffer);
+    finish(0,6);
+}
+static void gpu_claim(void) {
+    unsigned n=arg(0);
+    if (n==UINT32_MAX) n=128*1024;
+    if (arg(1)) MEM32(arg(1))=0;
+    if (n>128*1024) halt_at("GPU instance size",n);
+    finish(0x84000000-n,2);
+}
 #include "timer.h"
 static void delay_thread(void) {
     unsigned p=arg(2);
@@ -325,6 +354,11 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
         case 149: return set_timer;
         case 150: return set_timer_ex;
         case 160: case 161: return change_level;
+        case 1: return av_get;
+        case 2: return av_encoder;
+        case 3: return display_mode;
+        case 4: return av_set;
+        case 168: return gpu_claim;
         case 46: return pci_config;
         case 99: return delay_thread;
         case 151: return stall_cpu;
@@ -381,6 +415,7 @@ const char *boot(uint8_t *memory) {
     MEM32(0x4028)=0x760000;
     MEM32(0x760028)=0x700000;
     kernel_data_init();
+    if (!allocate_pages(128*1024,0x3fe0000,0x3ffffff,PAGE,4)) return "GPU memory reservation failed";
     init_partitions();
     MEM32(XBOX_KERNEL_DATA_BASE+KDATA_DISK_CACHE_PARTS)=3;
     const char *image="\\Device\\CdRom0\\default.xbe";
@@ -408,4 +443,3 @@ const char *boot(uint8_t *memory) {
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
 int64_t nv2a_present_now_us(void) {return elapsed/10;}
-
