@@ -5,7 +5,7 @@ extern uint32_t disc_length(int);
 extern int read_asset(int,uint32_t,void *,size_t);
 
 #define FILE_BASE 0x4000u
-#define FILE_COUNT 128
+#define FILE_COUNT 512
 typedef struct {int used,index; uint32_t pos;} File;
 static File descriptors[FILE_COUNT];
 // In-memory files for startup metadata. Never persist these as user saves.
@@ -49,7 +49,7 @@ static File *file_for(uint32_t handle) {
     return i<FILE_COUNT && descriptors[i].used?&descriptors[i]:NULL;
 }
 static void complete_io(uint32_t io,uint32_t code,uint32_t bytes,unsigned count) {
-    fprintf(stderr,"IO status=%08x bytes=%u\n",code,bytes);
+    if (code || bytes>1024) fprintf(stderr,"IO status=%08x bytes=%u\n",code,bytes);
     if (io) {
         MEM32(io)=code;
         MEM32(io+4)=bytes;
@@ -275,4 +275,5 @@ static void query_directory(void) {
     }
     complete_io(io,0x80000006,0,10);
 }
+
 

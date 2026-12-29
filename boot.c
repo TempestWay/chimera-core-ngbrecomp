@@ -77,9 +77,9 @@ int recomp_capture_entry(uint32_t va) {
             (fence<0x4000000 || fence-0x80000000u<0x4000000))
             MEM32(fence)=MEM32(dev+0x2c);
     }
-    if (calls>=999970) fprintf(stderr,"Call %08x from %08x esp=%08x\n",va,MEM32(g_esp),g_esp);
+    if (calls>=3999990) fprintf(stderr,"Call %08x from %08x esp=%08x\n",va,MEM32(g_esp),g_esp);
     last=va;
-    if (!(++calls%4096)) quantum(); if (calls>1000000) halt_at("Budget",va);
+    if (!(++calls%1024)) quantum(); if (calls>4000000) halt_at("Budget",va);
     return 0;
 }
 void recomp_spin_pause(uint32_t va) {halt_at("Spin",va);}
@@ -364,7 +364,7 @@ static void initialize_lock(void) {
 recomp_func_t recomp_lookup_kernel(uint32_t va) {
     uint32_t off=va-THUNKS;
     if (off>=IMPORTS*4 || (off&3)) return NULL;
-    if (ordinal[off/4]!=277 && ordinal[off/4]!=294) fprintf(stderr,"[%08x] kernel %u at esp=%08x\n",last,ordinal[off/4],g_esp);
+    if (calls<8000 && ordinal[off/4]!=277 && ordinal[off/4]!=294) fprintf(stderr,"[%08x] kernel %u at esp=%08x\n",last,ordinal[off/4],g_esp);
     switch (ordinal[off/4]) {
         case 189: return new_event;
         case 225: return signal_event;
@@ -516,5 +516,6 @@ int xbox_guest_set_event(uint32_t handle) {
 
 
 void ngb_wait_us(int64_t us){if (us>0) elapsed+=(uint64_t)us*10;}
+
 
 
