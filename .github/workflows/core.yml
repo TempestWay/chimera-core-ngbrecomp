@@ -46,6 +46,18 @@ jobs:
         with:
           path: build/lifted
           key: ${{ steps.game.outputs.cache-primary-key }}
+      - uses: actions/cache/restore@v4
+        id: shaders
+        with:
+          path: build/shaders
+          key: glslang-16-musl-${{ hashFiles('shaders.sh') }}
+      - if: steps.shaders.outputs.cache-hit != 'true'
+        run: bash shaders.sh
+      - if: steps.shaders.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: build/shaders
+          key: ${{ steps.shaders.outputs.cache-primary-key }}
       - name: Link miniBox startup probe
         run: bash build.sh
       - uses: actions/upload-artifact@v7
@@ -53,6 +65,7 @@ jobs:
           name: ngbrecomp-x86_64
           path: build/ngbrecomp.chimeraCore
           if-no-files-found: error
+
 
 
 
