@@ -36,5 +36,14 @@ int main(void) {
     assert(!status && !owner[FIRST] && !owner[FIRST+1]);
     vm_free();
     assert(status==0xc000000d);
+    assert(!allocate_pages(0,0,UINT32_MAX,0,4));
+    assert(!allocate_pages(8192,FIRST*PAGE,(FIRST+1)*PAGE-1,PAGE,4));
+    unsigned addr=allocate_pages(8192,0,UINT32_MAX,65536,4);
+    assert(addr && !(addr%65536));
+    assert(!allocate_pages(8192,addr,addr+8191,PAGE,4));
+    args[0]=addr;
+    release_pages();
+    assert(allocate_pages(8192,addr,addr+8191,PAGE,4)==addr);
     return 0;
 }
+

@@ -81,3 +81,60 @@ static void vm_query(void) {
     MEM32(out+24)=state==0x10000?0:0x20000;
     finish(0,2);
 }
+
+static uint8_t persistent[PAGES];
+static uint32_t allocate_pages(uint32_t bytes,uint32_t low,uint32_t high,uint32_t align,uint32_t prot) {
+    if (!bytes || bytes>PAGES*PAGE || (align&(align-1))) return 0;
+    unsigned n=(bytes+PAGE-1)/PAGE;
+    unsigned run=0;
+    for (unsigned i=PAGES;i-->FIRST;) {
+        if (i*PAGE<low) break;
+        if (owner[i] || (uint64_t)i*PAGE+bytes-1>high) {
+            if (owner[i]) run=0;
+            else run++;
+            continue;
+        }
+        run++;
+        if (run<n || (align && (i*PAGE)%align)) continue;
+        for (unsigned j=i;j<i+n;j++) {
+            owner[j]=i;
+            protection[j]=prot;
+            committed[j]=1;
+        }
+        memset((void*)XBOX_PTR(i*PAGE),0,n*PAGE);
+        return i*PAGE;
+    }
+    return 0;
+}
+static void alloc_contiguous(void) {finish(allocate_pages(arg(0),0,UINT32_MAX,PAGE,4),1);}
+static void alloc_extended(void) {finish(allocate_pages(arg(0),arg(1),arg(2),arg(3),arg(4)),5);}
+static void alloc_pool(void) {finish(allocate_pages(arg(0),0,UINT32_MAX,PAGE,4),2);}
+static void release_pages(void) {
+    unsigned base=arg(0)/PAGE;
+    if (base>=FIRST && base<PAGES && owner[base]==base)
+        for (unsigned i=base;i<PAGES && owner[i]==base;i++)
+            owner[i]=protection[i]=committed[i]=persistent[i]=0;
+    finish(0,1);
+}
+static void allocation_size(void) {
+    unsigned base=arg(0)/PAGE,n=0;
+    if (base>=FIRST && base<PAGES && owner[base])
+        while (base+n<PAGES && owner[base+n]==owner[base]) n++;
+    finish(n*PAGE,1);
+}
+static void persist_pages(void) {
+    unsigned base=arg(0)/PAGE;
+    for (unsigned i=base;i<PAGES && (i-base)*PAGE<arg(1);i++)
+        persistent[i]=!!arg(2);
+    finish(0,3);
+}
+static void physical_address(void) {finish(arg(0)&0x3ffffff,1);}
+static void query_protection(void) {
+    unsigned p=arg(0)/PAGE;
+    finish(p<FIRST?4:p<PAGES?protection[p]:0,1);
+}
+static void set_protection(void) {
+    unsigned p=arg(0)/PAGE;
+    for (unsigned i=p;i<PAGES && (i-p)*PAGE<arg(1);i++) protection[i]=arg(2);
+    finish(0,3);
+}

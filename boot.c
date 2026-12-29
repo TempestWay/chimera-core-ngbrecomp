@@ -247,6 +247,15 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
         case 47: return register_shutdown;
         case 107: return initialize_dpc;
         case 113: return initialize_timer;
+        case 15: return alloc_pool;
+        case 17: case 171: return release_pages;
+        case 23: case 180: return allocation_size;
+        case 165: return alloc_contiguous;
+        case 166: return alloc_extended;
+        case 173: return physical_address;
+        case 178: return persist_pages;
+        case 179: return query_protection;
+        case 182: return set_protection;
         case 184: return vm_alloc;
         case 199: return vm_free;
         case 217: return vm_query;
@@ -285,6 +294,7 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
+
 
 
 
