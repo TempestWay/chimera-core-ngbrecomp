@@ -213,6 +213,34 @@ static void create_device(void) {
     MEM32(out)=obj;
     finish(0,6);
 }
+// Guest RAM is resident throughout the session. No host page locking needed.
+static void pin_buffer(void) {finish(0,3);}
+static void pin_page(void) {finish(0,2);}
+static void pci_config(void) {
+    if (!arg(5) && arg(3) && (uint64_t)arg(3)+arg(4)<=0x4000000)
+        memset((void*)XBOX_PTR(arg(3)),0,arg(4));
+    finish(0,6);
+}
+static void init_interrupt(void) {
+    uint32_t p=arg(0);
+    if (!p || p>0x4000000-44) halt_at("Interrupt object",p);
+    memset((void*)XBOX_PTR(p),0,44);
+    for (int i=0;i<3;i++) MEM32(p+4*i)=arg(i+1);
+    finish(0,7);
+}
+static uint32_t interrupts[256];
+static void connect_interrupt(void) {
+    unsigned p=arg(0),vector=MEM32(p+8);
+    if (vector>=256 || interrupts[vector]) return finish(0,1);
+    interrupts[vector]=p;
+    finish(1,1);
+}
+static void disconnect_interrupt(void) {
+    unsigned p=arg(0),vector=MEM32(p+8);
+    if (vector>=256 || interrupts[vector]!=p) return finish(0,1);
+    interrupts[vector]=0;
+    finish(1,1);
+}
 static void vector_for_interrupt(void) {
     if (arg(1)) MEM8(arg(1))=arg(0);
     finish(arg(0),2);
@@ -264,6 +292,12 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
         case 149: return set_timer;
         case 150: return set_timer_ex;
         case 160: case 161: return change_level;
+        case 46: return pci_config;
+        case 98: return connect_interrupt;
+        case 100: return disconnect_interrupt;
+        case 109: return init_interrupt;
+        case 175: return pin_buffer;
+        case 176: return pin_page;
         case 44: return vector_for_interrupt;
         case 65: return create_device;
         case 67: return create_link;
@@ -338,6 +372,7 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
+
 
 
 
