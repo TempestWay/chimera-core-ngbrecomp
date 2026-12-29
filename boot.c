@@ -69,12 +69,24 @@ uintptr_t ngb_address(uint32_t va) {
 static void advance_timers(void);
 int recomp_capture_entry(uint32_t va) {
     advance_timers();
+    uint32_t dev=MEM32(0x3d83c8);
+    if (dev==0x3d5f20) {
+        uint32_t fence=MEM32(dev+0x30);
+        if (fence>=0x10000 && (fence&0x3ffffff)<0x3fffffc &&
+            (fence<0x4000000 || fence-0x80000000u<0x4000000))
+            MEM32(fence)=MEM32(dev+0x2c);
+    }
     last=va;
     if (++calls>100000) halt_at("Budget",va);
     return 0;
 }
 void recomp_spin_pause(uint32_t va) {halt_at("Spin",va);}
-void recomp_unimpl(const char *s,uint32_t va) {halt_at("Instruction",va);}
+void recomp_unimpl(const char *s,uint32_t va) {
+    // No non-coherent guest CPU cache. Order stores before GPU kick-off.
+    if (!strcmp(s,"wbinvd")) {__atomic_thread_fence(__ATOMIC_SEQ_CST);return;}
+    fprintf(stderr,"Unknown instruction %s at %08x\n",s,va);
+    halt_at("Instruction",va);
+}
 void recomp_icall_fail_log(uint32_t va) {halt_at("Indirect",va);}
 // The generated ICALL macro drops non-code targets and repairs ESP.
 void recomp_icall_not_code_log(uint32_t va) {
