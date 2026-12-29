@@ -425,7 +425,9 @@ void recomp_trace_esp(const char *name, const char *tag);
  * uintptr_t cast preserves the overflow bits, landing us 4GB+ past
  * our mapping and causing access violations.
  */
-#define XBOX_PTR(addr) ((uintptr_t)(uint32_t)(addr) + g_xbox_mem_offset)
+/* miniBox has no fixed-address mappings for the Xbox kernel and MMIO. */
+uintptr_t ngb_address(uint32_t va);
+#define XBOX_PTR(addr) ngb_address((uint32_t)(addr))
 
 /** Read/write N bytes at a flat Xbox memory address. */
 #define MEM8(addr)   (*(volatile uint8_t  *)XBOX_PTR(addr))
@@ -1731,3 +1733,4 @@ void recomp_unimpl(const char *text, uint32_t va);
 #define RECOMP_UNIMPL(_text, _va) recomp_unimpl((_text), (_va))
 
 #endif /* RECOMP_TYPES_H */
+

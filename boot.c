@@ -21,6 +21,13 @@ _Noreturn void halt_at(const char *reason, uint32_t id) {
     longjmp(exit_point,1);
 }
 
+static uint8_t kernel_page[4096+16];
+uintptr_t ngb_address(uint32_t va) {
+    if (va-0x80010000u<4096) return (uintptr_t)kernel_page+(va-0x80010000u);
+    if (va<0x04000000) return (uintptr_t)g_xbox_mem_offset+va;
+    halt_at("Unmapped",va);
+}
+
 int recomp_capture_entry(uint32_t va) {
     last=va;
     if (++calls>100000) halt_at("Budget",va);
@@ -60,16 +67,51 @@ static void critical_section(void) {
     g_eax=0;
     g_esp+=8;
 }
+static uint32_t arg(unsigned i) {return MEM32(g_esp+4+4*i);}
+static void finish(uint32_t value,unsigned count) {
+    g_eax=value;
+    g_esp+=4+4*count;
+}
+static void register_shutdown(void) {
+    // No shutdown callbacks are run during the boot probe.
+    finish(0,2);
+}
+static void initialize_timer(void) {
+    uint32_t p=arg(0);
+    MEM8(p)=8+(arg(1)&1);
+    MEM8(p+2)=10;
+    MEM32(p+4)=0;
+    MEM32(p+8)=MEM32(p+12)=p+8;
+    finish(0,2);
+}
+static void initialize_dpc(void) {
+    uint32_t p=arg(0);
+    MEM16(p)=19;
+    MEM32(p+12)=arg(1);
+    MEM32(p+16)=arg(2);
+    finish(0,3);
+}
+static void initialize_lock(void) {
+    uint32_t p=arg(0);
+    MEM32(p+16)=UINT32_MAX;
+    MEM32(p+20)=MEM32(p+24)=0;
+    finish(0,1);
+}
 recomp_func_t recomp_lookup_kernel(uint32_t va) {
     uint32_t off=va-THUNKS;
     if (off>=IMPORTS*4 || (off&3)) return NULL;
     switch (ordinal[off/4]) {
+        case 47: return register_shutdown;
+        case 107: return initialize_dpc;
+        case 113: return initialize_timer;
+        case 291: return initialize_lock;
         case 255: return start_thread;
         case 277: case 294: return critical_section;
         default: halt_at("Kernel ordinal",ordinal[off/4]);
     }
 }
 const char *boot(uint8_t *memory) {
+    kernel_page[0x3c]=0x80;
     g_xbox_mem_offset=(ptrdiff_t)memory;
     g_regs=(RecompRegs){.r_fs_base=0x4000,.r_fp_control_word=0x037f,.r_fp_cc=0x4000,.r_esp=0xf7fff0};
     MEM32(0x4000)=0xffffffff;
@@ -95,5 +137,6 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
+
 
 

@@ -86,7 +86,7 @@ static int load_xbe(void) {
     if (base!=0x10000 || header>4096 || table+16ull*56>header || cert+12ull>header ||
         le32(b+cert+8)!=0x5443000d || le32(b+0x11c)!=16 ||
         check_xbe_buf(b,NGB_XBE_SIZE,"default.xbe")) goto done;
-    ram=calloc(1,RAM_SIZE);
+    ram=calloc(1,RAM_SIZE+16);
     if (!ram) goto done;
     memcpy(ram+base,b,header);
     uint32_t last=base+header;
@@ -177,4 +177,5 @@ ECL_EXPORT const char *GetMemoryDomainName(int i) {return i?NULL:"RAM";}
 ECL_EXPORT uint8_t *GetMemoryDomainPtr(int i) {return i?NULL:ram;}
 ECL_EXPORT int64_t GetMemoryDomainSize(int i) {return i?0:RAM_SIZE;}
 ECL_EXPORT int GetMemoryDomainWritable(int i) {return 0;}
+
 
