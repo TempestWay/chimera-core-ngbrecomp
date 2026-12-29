@@ -452,7 +452,17 @@ const char *boot(uint8_t *memory) {
     g_xbox_mem_offset=(ptrdiff_t)memory;
     g_regs=(RecompRegs){.r_fs_base=0x4000,.r_fp_control_word=0x037f,.r_fp_cc=0x4000,.r_esp=0xf7fff0};
     MEM32(0x4000)=0xffffffff;
-    MEM32(0x4004)=0xf7fff0;
+    // XAPI computes a negative TLS index relative to fs:[4]. Keep the
+    // template away from the bootstrap stack and its return addresses.
+    uint32_t tls=MEM32(0x1012c);
+    if (tls<0x10000 || tls>0x4000000-24) return "Bad TLS directory";
+    uint32_t start=MEM32(tls),size=MEM32(tls+4)-start,zero=MEM32(tls+16);
+    if ((uint64_t)size+zero>0x1f0 || (uint64_t)start+size>0x4000000) return "Bad TLS template";
+    uint32_t total=((size+zero+15)&~15u)+4;
+    memset(memory+0x770000,0,0x240);
+    memcpy(memory+0x770000,memory+start,size);
+    MEM32(0x770000)=0x770200;
+    MEM32(0x4004)=0x770000+total;
     MEM32(0x4008)=0x780000;
     MEM32(0x4018)=0x4000;
     MEM32(0x4020)=0x761000;
@@ -487,3 +497,4 @@ const char *boot(uint8_t *memory) {
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
 int64_t nv2a_present_now_us(void) {return elapsed/10;}
+
