@@ -29525,6 +29525,10 @@ loc_00344BFE: ;
     esp += 4; return; /* ret */
 
 loc_00344C04: ;
+    // Optional movie skip using the same PLAYEND transition as ngbrecomp.
+    if (MEM32(ecx+4)==2 && (MEM16(0xd2179d)&0x30)==0x30) {
+        eax=3; esp+=4; return;
+    }
     eax = MEM32(ecx + 4);
     _fa = (uint32_t)(eax) & 0xFFFFFFFFu; _fb = (uint32_t)(2) & 0xFFFFFFFFu;
     _fas = (int32_t)(int32_t)(_fa); _fbs = (int32_t)(int32_t)(_fb); /* cmp eax, 2 (32-bit) */
@@ -29572,3 +29576,4 @@ loc_00344C36: ;
     esp += 4; return; /* ret */
 
 }
+
