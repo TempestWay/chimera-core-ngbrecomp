@@ -9,3 +9,12 @@ Path('build/disc.h').write_text(
     part('/* The retail XBE', '    return ok ? 0 : 1;') + '    return ok ? 0 : 1;\n}\n' +
     part('static int ascii_strcasecmp', '#if !defined(_WIN32)') +
     part('/* ---- XDVDFS', 'static int copy_out'))
+
+kernel=Path('upstream/xboxrecomp/src/kernel')
+layout=(kernel/'xbox_memory_layout.h').read_text()
+src=(kernel/'kernel_bridge.c').read_text()
+Path('build/exports.h').write_text(
+    '\n'.join(line for line in layout.splitlines()
+              if line.startswith(('#define KDATA_', '#define XBOX_KERNEL_DATA_BASE ')))+
+    '\n'+part('static uint32_t kernel_data_va_for_ordinal', '/**\n * Initialize kernel data export').replace('ULONG ordinal','uint32_t ordinal')+
+    part('static void kernel_data_init(void)', '    /* KeTickCount (ordinal 156)').replace('BRIDGE_MEM','MEM')+'}\n')

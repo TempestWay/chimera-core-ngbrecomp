@@ -34,16 +34,58 @@ void recomp_debug_service(uint32_t svc,uint32_t arg) {halt_at("Debug",svc);}
 uint32_t xbox_PortIn(uint32_t p,int n) {halt_at("Port read",p);}
 void xbox_PortOut(uint32_t p,uint32_t v,int n) {halt_at("Port write",p);}
 recomp_func_t recomp_lookup_manual(uint32_t va) {return NULL;}
-recomp_func_t recomp_lookup_kernel(uint32_t va) {
-    if (va>=0x80000000u) halt_at("Kernel ordinal",va&0x7fffffff);
-    return NULL;
+#include "exports.h"
+#define IMPORTS 145
+#define THUNKS 0xfe000000u
+static uint32_t ordinal[IMPORTS];
+static int main_thread;
+static void start_thread(void) {
+    uint32_t args=g_esp+4;
+    uint32_t handle=MEM32(args), ctx1=MEM32(args+20), ctx2=MEM32(args+24);
+    uint32_t routine=MEM32(args+36);
+    if (main_thread) halt_at("Worker thread",routine);
+    recomp_func_t fn=recomp_lookup(routine);
+    if (!fn || routine!=0x3298ad) halt_at("Thread entry",routine);
+    main_thread=1;
+    if (handle) MEM32(handle)=0xbeef0001;
+    g_esp-=12;
+    MEM32(g_esp)=0;
+    MEM32(g_esp+4)=ctx1;
+    MEM32(g_esp+8)=ctx2;
+    fn();
+    halt_at("Thread exit",routine);
 }
-
+// With only the initial thread active, a critical section never contends.
+static void critical_section(void) {
+    g_eax=0;
+    g_esp+=8;
+}
+recomp_func_t recomp_lookup_kernel(uint32_t va) {
+    uint32_t off=va-THUNKS;
+    if (off>=IMPORTS*4 || (off&3)) return NULL;
+    switch (ordinal[off/4]) {
+        case 255: return start_thread;
+        case 277: case 294: return critical_section;
+        default: halt_at("Kernel ordinal",ordinal[off/4]);
+    }
+}
 const char *boot(uint8_t *memory) {
     g_xbox_mem_offset=(ptrdiff_t)memory;
     g_regs=(RecompRegs){.r_fs_base=0x4000,.r_fp_control_word=0x037f,.r_fp_cc=0x4000,.r_esp=0xf7fff0};
     MEM32(0x4000)=0xffffffff;
+    MEM32(0x4004)=0xf7fff0;
+    MEM32(0x4008)=0x780000;
     MEM32(0x4018)=0x4000;
+    MEM32(0x4020)=0x761000;
+    MEM32(0x4028)=0x760000;
+    MEM32(0x760028)=0x700000;
+    kernel_data_init();
+    for (unsigned i=0;i<IMPORTS;i++) {
+        uint32_t ptr=0x3e1420+4*i;
+        ordinal[i]=MEM32(ptr)&0x7fffffff;
+        uint32_t data=kernel_data_va_for_ordinal(ordinal[i]);
+        MEM32(ptr)=data ? data : THUNKS+4*i;
+    }
     if (!setjmp(exit_point)) {
         recomp_func_t entry=recomp_lookup(0x0032b385);
         if (!entry) halt_at("Missing entry",0x0032b385);
@@ -53,3 +95,5 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
+
+
