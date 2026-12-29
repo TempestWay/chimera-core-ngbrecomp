@@ -119,6 +119,24 @@ static void finish(uint32_t value,unsigned count) {
     g_esp+=4+4*count;
 }
 #include "vm.h"
+static void stack_create(void){
+    unsigned size=arg(0),base=allocate_pages(size,0,UINT32_MAX,PAGE,4);
+    finish(base?base+size:0,2);
+}
+static void stack_delete(void){
+    g_esp+=4;
+    release_pages();
+}
+static void memory_stats(void){
+    unsigned p=arg(0),available=0;
+    if(!p || MEM32(p)!=36) return finish(0xc0000004,1);
+    for(unsigned i=FIRST;i<PAGES;i++) if(!owner[i]) available++;
+    memset((void*)XBOX_PTR(p+4),0,32);
+    MEM32(p+4)=PAGES;
+    MEM32(p+8)=available;
+    MEM32(p+12)=MEM32(p+16)=(PAGES-available)*PAGE;
+    finish(0,1);
+}
 static uint32_t av_mode,saved_display,framebuffer,pitch;
 static void av_get(void) {finish(saved_display,0);}
 static void av_set(void) {saved_display=arg(0);finish(0,1);}
@@ -379,7 +397,7 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
         case 143: return set_priority;
         case 144: return set_boost;
         case 124: return get_priority;
-        case 207: return query_directory; case 128: return system_time;
+        case 207: return query_directory; case 169: return stack_create; case 170: return stack_delete; case 181: return memory_stats; case 128: return system_time;
         case 226: return nt_set_information;
         case 236: return nt_write;
         case 196: return disk_control;
@@ -516,6 +534,7 @@ int xbox_guest_set_event(uint32_t handle) {
 
 
 void ngb_wait_us(int64_t us){if (us>0) elapsed+=(uint64_t)us*10;}
+
 
 
 

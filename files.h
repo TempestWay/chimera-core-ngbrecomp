@@ -4,6 +4,7 @@ extern int disc_index(const char *);
 extern uint32_t disc_length(int);
 extern int read_asset(int,uint32_t,void *,size_t);
 
+static const char *folders[]={"","movie/","Media/","Media/Fonts/"};
 #define FILE_BASE 0x4000u
 #define FILE_COUNT 512
 typedef struct {int used,index; uint32_t pos;} File;
@@ -72,6 +73,10 @@ static void open_file(int create) {
     int index=disc_index(rel);
     if ((options&1) && (!*rel || !strncasecmp(rel,"Device/Harddisk0/Partition",26) ||
                         (rel[1]==':' && !rel[2]))) index=-2;
+    if (options&1) for (unsigned j=1;j<4;j++) {
+        size_t len=strlen(folders[j])-1;
+        if (!strncasecmp(rel,folders[j],len) && (!rel[len] || !strcmp(rel+len,"/"))) index=-2-(int)j;
+    }
     unsigned info=1;
     if (index==-1 && (!strncasecmp(rel,"Device/Harddisk0/Partition",26) ||
         (*rel && rel[1]==':' && strchr("TtUuZz",*rel)))) {
@@ -255,14 +260,17 @@ static void fs_control(void) {
 static void query_directory(void) {
     File *dir=file_for(arg(0));
     unsigned io=arg(4),out=arg(5),cap=arg(6);
-    if (!dir || dir->index!=-2 || arg(7)!=1) return complete_io(io,0xc000000d,0,10);
+    if (!dir || dir->index>-2 || dir->index<-5 || arg(7)!=1) return complete_io(io,0xc000000d,0,10);
     if (arg(9)) dir->pos=0;
     char pattern[256]="*";
     if (arg(8) && !read_string(arg(8),pattern,sizeof pattern)) return complete_io(io,0xc000000d,0,10);
     for (;dir->pos<NGB_MANIFEST_COUNT;dir->pos++) {
         const NgbManifestFile *f=&s_game_manifest[dir->pos];
-        if (strpbrk(f->path,"/\\") || fnmatch(pattern,f->path,FNM_CASEFOLD)) continue;
-        unsigned n=strlen(f->path);
+        const char *prefix=folders[-2-dir->index];
+        if (strncasecmp(f->path,prefix,strlen(prefix))) continue;
+        const char *name=f->path+strlen(prefix);
+        if (strchr(name,'/') || fnmatch(pattern,name,FNM_CASEFOLD)) continue;
+        unsigned n=strlen(name);
         if (cap<64+n) return complete_io(io,0x80000005,0,10);
         memset((void*)XBOX_PTR(out),0,64+n);
         MEM32(out+4)=dir->pos++;
@@ -270,10 +278,11 @@ static void query_directory(void) {
         MEM32(out+48)=(f->size+2047)&~2047u;
         MEM32(out+56)=1;
         MEM32(out+60)=n;
-        memcpy((void*)XBOX_PTR(out+64),f->path,n);
+        memcpy((void*)XBOX_PTR(out+64),name,n);
         return complete_io(io,0,64+n,10);
     }
     complete_io(io,0x80000006,0,10);
 }
+
 
 
