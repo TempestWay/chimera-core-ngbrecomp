@@ -24,6 +24,9 @@ _Noreturn void halt_at(const char *reason, uint32_t id) {
 static uint8_t kernel_page[4096+16];
 uintptr_t ngb_address(uint32_t va) {
     if (va-0x80010000u<4096) return (uintptr_t)kernel_page+(va-0x80010000u);
+    // Linear and tiled apertures address the same physical RAM.
+    if (va-0x80000000u<0x04000000u || va-0xf0000000u<0x04000000u)
+        va&=0x03ffffff;
     if (va<0x04000000) return (uintptr_t)g_xbox_mem_offset+va;
     halt_at("Unmapped",va);
 }
@@ -315,6 +318,7 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
+
 
 
 
