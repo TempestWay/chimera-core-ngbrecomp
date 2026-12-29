@@ -7,6 +7,8 @@ python3 kit/source/vk/gen-vk-bridge.py kit/extern/vulkan-headers/registry/vk.xml
 python3 stops.py
 sed 's@recomp/gen/recomp_types.h@recomp_types.h@' upstream/src/fibers.c > build/fibers.c
 sed -i '/^    sp = (uint64_t \*)((char \*)f->stack + HOST_FIBER_STACK);/i\    for (size_t k=0;k<HOST_FIBER_STACK;k+=4096) ((volatile char*)f->stack)[k]=0;' build/fibers.c
+gcc -O2 saves_test.c -o build/saves_test
+build/saves_test
 gcc -O2 vm_test.c -o build/vm_test
 build/vm_test
 kit="$PWD/kit"
@@ -22,8 +24,3 @@ gcc -O2 -fno-optimize-sibling-calls -specs "$sr/lib/musl-gcc.specs" -fvisibility
   -T "$kit/source/guest/linkscript.T" "$mb/source/guest/"{cxxglue,emulibc}.c.o -L"$sr/lib" -Wl,-u,pthread_once,-u,pthread_cond_wait,-u,pthread_cond_broadcast,-u,pthread_key_create -lstdc++ -lgcc -lgcc_eh -lc \
   -o build/core.wbx
 python3 package.py
-
-
-
-
-

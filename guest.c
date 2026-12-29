@@ -5,6 +5,8 @@
 #include <string.h>
 #include <emulibc.h>
 #include <waterbox_slots.h>
+#define WBX_WINDOWS_IMPLEMENTATION
+#include <waterbox_windows.h>
 #include "game_manifest.h"
 #include "launcher_font.h"
 #define XXH_INLINE_ALL
@@ -161,6 +163,9 @@ ECL_EXPORT int Init(void) {
         error=detail;
         return 0;
     }
+    extern int import_saves(void);
+    error="Invalid or damaged Ninja Gaiden Black save (5443000D.ngbs)";
+    if (!import_saves()) return 0;
     error=NULL;
     for (int y=0;y<H;y++) for (int x=0;x<W;x++)
         screen[y][x]=(y>=138 && y<142)?0xffdc443d:0xff121620;

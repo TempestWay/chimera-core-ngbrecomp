@@ -2,7 +2,15 @@
 
 Não ofereço suporte nem me responsabilizo pelo uso do código.
 
-**Versão alfa com gameplay confirmado no início do Capítulo 1.** O core inicia o código recompilado de Ninja Gaiden Black USA (5443000D) e mostra onde a execução para. No Chimera 414da0c9 com Vulkan, o teste de 3.500 quadros passou pelo menu e entrou em The Way of the Ninja. As capturas dos quadros 3120 e 3499 mostram corrida com o analógico esquerdo e ataque com X. O renderizador D3D8 usa a ponte Vulkan do miniBox. O mixer DirectSound fornece blocos estéreo de 800 amostras. Os dois analógicos e os botões digitais são enviados à rotina de leitura do controle. O teste detectou amostras de áudio no quadro 344. A qualidade do som, o desempenho em tempo real, a estabilidade ao longo do jogo e os demais capítulos ainda precisam de validação. Start + Back avança um vídeo Sofdec em reprodução. As gravações são temporárias e descartadas ao encerrar a sessão.
+**Versão alfa com gameplay confirmado no início do Capítulo 1.** O core inicia o código recompilado de Ninja Gaiden Black USA (5443000D) e mostra onde a execução para. No Chimera 414da0c9 com Vulkan, o teste de 3.500 quadros passou pelo menu e entrou em The Way of the Ninja. As capturas dos quadros 3120 e 3499 mostram corrida com o analógico esquerdo e ataque com X. O renderizador D3D8 usa a ponte Vulkan do miniBox. O mixer DirectSound fornece blocos estéreo de 800 amostras. Os dois analógicos e os botões digitais são enviados à rotina de leitura do controle. O teste detectou amostras de áudio no quadro 344. A qualidade do som, o desempenho em tempo real, a estabilidade ao longo do jogo e os demais capítulos ainda precisam de validação. Start + Back avança um vídeo Sofdec em reprodução.
+
+## Saves para TAS
+
+1. Grave no jogo e aguarde o fim da escrita. Use **Game → Export Save Data…** para guardar o ZIP em disco. O save pode conter apenas configurações se nenhum progresso foi gravado.
+2. Em **New Project**, selecione a ISO e informe o ZIP em **Save Data (optional)** antes de iniciar. Também é possível selecionar o arquivo `5443000D.ngbs` extraído. Deixe o campo vazio para começar sem save.
+3. Guarde a entrada original junto com o projeto. O Chimera identifica o save pelo conteúdo. Para continuar de outro ponto, exporte com outro nome e use a nova entrada em outro projeto.
+
+O core guarda os volumes T e U do título na memória da sessão. A exportação inclui até 96 entradas entre diretórios e arquivos, com até 512 KiB por arquivo. O cache Z fica fora. A exportação manual preserva os dados do jogo. O projeto e os estados do emulador são separados. O core continua marcado como experimental e sem garantia de determinismo.
 
 ## Teste
 

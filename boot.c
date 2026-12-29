@@ -459,6 +459,7 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
         case 198: return nt_flush;
         case 187: return nt_close;
         case 190: return nt_create;
+        case 195: return nt_delete;
         case 202: return nt_open;
         case 211: return nt_information;
         case 218: return nt_volume;

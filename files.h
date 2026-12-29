@@ -9,10 +9,12 @@ static const char *folders[]={"","movie/","Media/","Media/Fonts/"};
 #define FILE_COUNT 512
 typedef struct {int used,index; uint32_t pos;} File;
 static File descriptors[FILE_COUNT];
-// In-memory files for startup metadata. Never persist these as user saves.
+// First 256 entries are volatile. Title files have a separate quota.
 #define TEMP_BASE 10000
 #define TEMP_SIZE 65536
-static struct {char name[512]; uint32_t size; uint8_t data[TEMP_SIZE];} scratch[256];
+static struct {char name[512]; uint32_t size; uint8_t data[TEMP_SIZE];} scratch[352];
+#include "saves.h"
+#include "save_api.h"
 #include "disk.h"
 // Raw volumes store only touched blocks. No multi-gigabyte backing file.
 static uint8_t *blocks[6][0x465400/128+1];
@@ -69,6 +71,11 @@ static void open_file(int create) {
     if (!strncasecmp(rel,"/Device/CdRom0",14)) rel+=14;
     if (!strncasecmp(rel,"D:",2)) rel+=2;
     while (*rel=='/') rel++;
+    if (volume(rel)) {
+        size_t n=strlen(rel);
+        while(n>3 && rel[n-1]=='/') rel[--n]=0;
+        if(n>3 && !valid_name(rel)) return complete_io(io,0xc000000d,0,count);
+    }
     fprintf(stderr,"Open %s options=%x\n",rel,options);
     int index=disc_index(rel);
     if ((options&1) && (!*rel || !strncasecmp(rel,"Device/Harddisk0/Partition",26) ||
@@ -80,6 +87,26 @@ static void open_file(int create) {
         if (!strncasecmp(rel,folders[j],len) && (!rel[len] || !strcmp(rel+len,"/"))) index=-2-(int)j;
     }
     unsigned info=1;
+    if (index==-6 && volume(rel)) index=-7-volume(rel);
+    if (index==-1 && volume(rel)) {
+        unsigned mode=create?arg(7):1;
+        int id=lookup_save(rel);
+        if(id<0) {
+            if(mode==1 || mode==4) return complete_io(io,0xc0000034,0,count);
+            for(id=SAVE_FIRST;id<SAVE_END && scratch[id].name[0];id++);
+            if(id==SAVE_END) return complete_io(io,0xc000007f,0,count);
+            strcpy(scratch[id].name,rel);
+            scratch[id].size=0;
+            folder[id]=options&1;
+            info=2;
+        } else {
+            if(mode==2) return complete_io(io,0xc0000035,0,count);
+            if((options&1) && !folder[id]) return complete_io(io,0xc0000103,0,count);
+            if((options&64) && folder[id]) return complete_io(io,0xc00000ba,0,count);
+            if(!mode || mode>=4) {scratch[id].size=0;info=3;}
+        }
+        index=folder[id]?-100-id:TEMP_BASE+id;
+    }
     if (index==-1 && (!strncasecmp(rel,"Device/Harddisk0/Partition",26) ||
         (*rel && rel[1]==':' && strchr("TtUuZz",*rel)))) {
         unsigned mode=create?arg(7):1;
@@ -106,6 +133,23 @@ static void open_file(int create) {
     }
     complete_io(io,0xc0000017,0,count);
 }
+static void nt_delete(void) {
+    char path[512];
+    if(!arg(0) || !read_string(MEM32(arg(0)+4),path,sizeof path)) return finish(0xc000000d,1);
+    for(char *p=path;*p;p++) if(*p=='\\') *p='/';
+    char *rel=path;
+    if(!strncasecmp(rel,"/?" "?/",4)) rel+=4;
+    int id=volume(rel)?lookup_save(rel):-1;
+    if(id<0) return finish(0xc0000034,1);
+    size_t len=strlen(rel);
+    for(int i=SAVE_FIRST;i<SAVE_END;i++)
+        if(!strncasecmp(scratch[i].name,rel,len) && scratch[i].name[len]=='/') return finish(0xc0000101,1);
+    for(int i=0;i<FILE_COUNT;i++) if(descriptors[i].used &&
+       (descriptors[i].index==TEMP_BASE+id || descriptors[i].index==-100-id)) return finish(0xc0000043,1);
+    scratch[id].name[0]=0;
+    scratch[id].size=folder[id]=0;
+    finish(0,1);
+}
 static void nt_open(void) {open_file(0);}
 static void nt_create(void) {open_file(1);}
 static void nt_close(void) {
@@ -123,6 +167,9 @@ static int cached_asset(unsigned id) {
     const char *s=scratch[id].name;
     return !strncasecmp(s,"Z:/",3)?disc_index(s+3):-1;
 }
+// Preserve the last immutable DVD chunk to verify a matching Z: write
+// without seeking the disc again. Always compare the actual write buffer.
+static struct {int source; unsigned pos,n; uint8_t data[512*1024];} recent;
 static void nt_read(void) {
     File *f=file_for(arg(0));
     uint32_t io=arg(4),buf=arg(5),n=arg(6),offset=arg(7);
@@ -142,9 +189,15 @@ static void nt_read(void) {
         if(!read_asset(cached_asset(f->index-TEMP_BASE),pos,(void*)XBOX_PTR(buf),n))
             return complete_io(io,0xc000000d,0,8);
     } else if (f->index>=TEMP_BASE)
-        memcpy((void*)XBOX_PTR(buf),scratch[f->index-TEMP_BASE].data+pos,n);
+        memcpy((void*)XBOX_PTR(buf),contents(f->index-TEMP_BASE)+pos,n);
     else if (!read_asset(f->index,pos,(void*)XBOX_PTR(buf),n))
         return complete_io(io,0xc000000d,0,8);
+    if (f->index<TEMP_BASE && n && n<=sizeof recent.data) {
+        recent.source=f->index;
+        recent.pos=pos;
+        recent.n=n;
+        memcpy(recent.data,(void*)XBOX_PTR(buf),n);
+    }
     f->pos=pos+n;
     complete_io(io,0,n,8);
 }
@@ -215,7 +268,10 @@ static void nt_write(void) {
     if (source>=0) {
         if ((uint64_t)buf+n>0x4000000 || (uint64_t)pos+n>disc_length(source) || pos>scratch[id].size)
             return complete_io(io,0xc000000d,0,8);
-        for(unsigned k=0;k<n;) {
+        if(recent.source==source && pos>=recent.pos && (uint64_t)(pos-recent.pos)+n<=recent.n) {
+            if(memcmp(recent.data+(pos-recent.pos),(void*)XBOX_PTR(buf),n))
+                return complete_io(io,0xc000003e,0,8);
+        } else for(unsigned k=0;k<n;) {
             unsigned take=n-k>TEMP_SIZE?TEMP_SIZE:n-k;
             if (!read_asset(source,pos+k,scratch[id].data,take) ||
                 memcmp(scratch[id].data,(void*)XBOX_PTR(buf+k),take))
@@ -226,11 +282,11 @@ static void nt_write(void) {
         if (scratch[id].size<f->pos) scratch[id].size=f->pos;
         return complete_io(io,0,n,8);
     }
-    if ((uint64_t)pos+n>TEMP_SIZE || (uint64_t)buf+n>0x4000000)
+    if ((uint64_t)pos+n>capacity(id) || (uint64_t)buf+n>0x4000000)
         return complete_io(io,0xc000007f,0,8);
     if (pos>scratch[id].size)
-        memset(scratch[id].data+scratch[id].size,0,pos-scratch[id].size);
-    memcpy(scratch[id].data+pos,(void*)XBOX_PTR(buf),n);
+        memset(contents(id)+scratch[id].size,0,pos-scratch[id].size);
+    memcpy(contents(id)+pos,(void*)XBOX_PTR(buf),n);
     f->pos=pos+n;
     if (scratch[id].size<f->pos) scratch[id].size=f->pos;
     complete_io(io,0,n,8);
@@ -244,11 +300,11 @@ static void nt_set_information(void) {
     if (arg(4)==14 && arg(3)>=8) f->pos=MEM32(arg(2));
     else if ((arg(4)==19 || arg(4)==20) && arg(3)>=8 && f->index>=TEMP_BASE+6) {
         unsigned id=f->index-TEMP_BASE,ptr=arg(2),size=MEM32(ptr);
-        if (MEM32(ptr+4) || size>TEMP_SIZE || cached_asset(id)>=0)
+        if (MEM32(ptr+4) || size>capacity(id) || cached_asset(id)>=0)
             return complete_io(arg(1),0xc000007f,0,5);
         unsigned old=scratch[id].size;
         if (arg(4)==19 && size>=old) return complete_io(arg(1),0,0,5);
-        if (old<size) memset(scratch[id].data+old,0,size-old);
+        if (old<size) memset(contents(id)+old,0,size-old);
         scratch[id].size=size;
     }
     else if (arg(4)!=4) {fprintf(stderr,"File set %u\n",arg(4));return complete_io(arg(1),0xc0000003,0,5);}
@@ -298,6 +354,31 @@ static void query_directory(void) {
     File *dir=file_for(arg(0));
     unsigned io=arg(4),out=arg(5),cap=arg(6);
     if (dir && dir->index==-6) return complete_io(io,0x80000006,0,10);
+    if (dir && (dir->index==-8 || dir->index==-9 || dir->index<=-100) && arg(7)==1) {
+        char prefix[514],pat[256]="*";
+        if(dir->index<=-100) snprintf(prefix,sizeof prefix,"%s/",scratch[-100-dir->index].name);
+        else strcpy(prefix,dir->index==-8?"U:/":"T:/");
+        if(arg(9)) dir->pos=0;
+        if(arg(8) && !read_string(arg(8),pat,sizeof pat)) return complete_io(io,0xc000000d,0,10);
+        size_t len=strlen(prefix);
+        for(;dir->pos<SAVE_COUNT;dir->pos++) {
+            int i=SAVE_FIRST+dir->pos;
+            if(strncasecmp(scratch[i].name,prefix,len)) continue;
+            const char *name=scratch[i].name+len;
+            if(strchr(name,'/') || (*pat && strcmp(pat,"*.*") && fnmatch(pat,name,FNM_CASEFOLD))) continue;
+            unsigned n=strlen(name);
+            if(cap<64+n || (uint64_t)out+64+n>0x4000000) return complete_io(io,0x80000005,0,10);
+            memset((void*)XBOX_PTR(out),0,64+n);
+            MEM32(out+4)=dir->pos++;
+            MEM32(out+40)=scratch[i].size;
+            MEM32(out+48)=(scratch[i].size+16383)&~16383u;
+            MEM32(out+56)=folder[i]?16:128;
+            MEM32(out+60)=n;
+            memcpy((void*)XBOX_PTR(out+64),name,n);
+            return complete_io(io,0,64+n,10);
+        }
+        return complete_io(io,0x80000006,0,10);
+    }
     if (!dir || dir->index>-2 || (dir->index<-5 && dir->index!=-7) || arg(7)!=1) return complete_io(io,0xc000000d,0,10);
     if (arg(9)) dir->pos=0;
     char pattern[256]="*";
