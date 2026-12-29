@@ -2,10 +2,20 @@
 
 Não ofereço suporte nem me responsabilizo pelo uso do código.
 
-Protótipo de diagnóstico para Ninja Gaiden Black USA (5443000D). Ainda não executa o jogo.
+**Experimental, ainda sem gameplay.** O core inicia o código recompilado de Ninja Gaiden Black USA (5443000D) e mostra onde a execução para. A tela é de diagnóstico. O menu do jogo, o renderizador Vulkan, o mixer de áudio, os controles e os saves ainda não estão integrados.
 
-O GitHub Actions compila o carregador miniBox e empacota `ngbrecomp.chimeraCore`. Em New Project, selecione Ninja Gaiden Black (disc diagnostics) e indique sua ISO. O core usa a verificação de default.xbe e o manifesto de [ngbrecomp](https://github.com/gamboozino/ngbrecomp), confere os tamanhos e amostras dos arquivos e carrega as seções de inicialização na RAM. A verificação por amostragem não cobre corrupção no meio dos arquivos grandes.
+## Teste
 
-Faltam a integração do código recompilado, do kernel Xbox, do vídeo Vulkan, do áudio e dos controles com o miniBox. Nenhum dado do disco é distribuído.
+No Chimera Windows x64 de 12/12/2026 (414da0c9), coloque `ngbrecomp.chimeraCore` em `cores`. Em **New Project**, selecione **Ninja Gaiden Black (disc diagnostics)** e informe a ISO americana. O carregador verifica o executável e confere os tamanhos e as extremidades de 244 arquivos pelo manifesto de [ngbrecomp](https://github.com/gamboozino/ngbrecomp). A amostragem não detecta danos no meio de arquivos grandes.
 
-Alvo de teste Windows x64, Chimera 414da0c9. Licença GPLv3. Fonte Noto Sans Bold sob SIL OFL 1.1.
+Para repetir o teste com o runner de 12/12, execute `./test.ps1 -Iso "caminho da ISO" -Core "caminho do core"`. Cada teste cria um projeto novo em `build` e grava uma captura e a memória da sessão. Quatro quadros de diagnóstico não demonstram jogabilidade.
+
+## Compilação e limites
+
+O Actions compila o código C com o kit miniBox d6750696, testa as operações da memória virtual e gera o artefato ngbrecomp-x86_64. A versão de referência é [ngbrecomp 41f8480b](https://github.com/gamboozino/ngbrecomp/tree/41f8480b08422d0dd35972d912de3fb5ccc0bc51).
+
+Mantenha o repositório privado. A pasta `generated` contém código derivado do executável da cópia do usuário. A ISO, o XBE e os arquivos de mídia ficam fora do Git. O modelo de registradores vem do xboxrecomp e o acesso à memória foi adaptado em `generated/recomp_types.h`.
+
+A tradução gerou 11.370 funções. O upstream fornece outras 209 manualmente. Nesta etapa, as chamadas a essas implementações interrompem o teste e mostram o endereço solicitado. O gerador também relatou 176 destinos sem função identificada e 181 instruções sem tradução. O teste usa uma única thread e um subconjunto das chamadas de kernel.
+
+Integração GPLv3. Fonte Noto Sans Bold sob SIL OFL 1.1.
