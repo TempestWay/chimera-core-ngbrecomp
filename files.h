@@ -116,6 +116,12 @@ static void nt_close(void) {
     f->used=0;
     finish(0,1);
 }
+// The installer writes identical chunks from DVD into Z:. Store the verified
+// length and read them back from the mounted ISO instead of duplicating GBs.
+static int cached_asset(unsigned id) {
+    const char *s=scratch[id].name;
+    return !strncasecmp(s,"Z:/",3)?disc_index(s+3):-1;
+}
 static void nt_read(void) {
     File *f=file_for(arg(0));
     uint32_t io=arg(4),buf=arg(5),n=arg(6),offset=arg(7);
@@ -131,6 +137,9 @@ static void nt_read(void) {
     if (f->index>=TEMP_BASE && f->index<TEMP_BASE+6) {
         if (!block_io(f->index-TEMP_BASE,pos,(void*)XBOX_PTR(buf),n,0))
             return complete_io(io,0xc000000d,0,8);
+    } else if (f->index>=TEMP_BASE && cached_asset(f->index-TEMP_BASE)>=0) {
+        if(!read_asset(cached_asset(f->index-TEMP_BASE),pos,(void*)XBOX_PTR(buf),n))
+            return complete_io(io,0xc000000d,0,8);
     } else if (f->index>=TEMP_BASE)
         memcpy((void*)XBOX_PTR(buf),scratch[f->index-TEMP_BASE].data+pos,n);
     else if (!read_asset(f->index,pos,(void*)XBOX_PTR(buf),n))
@@ -142,6 +151,7 @@ static void nt_volume(void) {
     File *f=file_for(arg(0));
     uint32_t io=arg(1),p=arg(2);
     if (!f) return complete_io(io,0xc0000008,0,5);
+    fprintf(stderr,"File query %u length %u\n",arg(4),arg(3));
     if (arg(4)!=3 || arg(3)<24) return complete_io(io,0xc0000003,0,5);
     MEM32(p)=524288;
     MEM32(p+4)=0;
@@ -155,6 +165,7 @@ static void nt_information(void) {
     File *f=file_for(arg(0));
     uint32_t io=arg(1),p=arg(2);
     if (!f) return complete_io(io,0xc0000008,0,5);
+    fprintf(stderr,"File query %u length %u\n",arg(4),arg(3));
     if ((arg(4)==34 && arg(3)>=56) || (arg(4)==4 && arg(3)>=40)) {
         unsigned bytes=arg(4)==4?40:56;
         unsigned n=f->index<0?0:file_length(f->index);
@@ -199,6 +210,21 @@ static void nt_write(void) {
         f->pos=pos+n;
         return complete_io(io,0,n,8);
     }
+    int source=cached_asset(id);
+    if (source>=0) {
+        if ((uint64_t)buf+n>0x4000000 || (uint64_t)pos+n>disc_length(source) || pos>scratch[id].size)
+            return complete_io(io,0xc000000d,0,8);
+        for(unsigned k=0;k<n;) {
+            unsigned take=n-k>TEMP_SIZE?TEMP_SIZE:n-k;
+            if (!read_asset(source,pos+k,scratch[id].data,take) ||
+                memcmp(scratch[id].data,(void*)XBOX_PTR(buf+k),take))
+                return complete_io(io,0xc000003e,0,8);
+            k+=take;
+        }
+        f->pos=pos+n;
+        if (scratch[id].size<f->pos) scratch[id].size=f->pos;
+        return complete_io(io,0,n,8);
+    }
     if ((uint64_t)pos+n>TEMP_SIZE || (uint64_t)buf+n>0x4000000)
         return complete_io(io,0xc000007f,0,8);
     if (pos>scratch[id].size)
@@ -215,7 +241,7 @@ static void nt_set_information(void) {
     File *f=file_for(arg(0));
     if (!f) return complete_io(arg(1),0xc0000008,0,5);
     if (arg(4)==14 && arg(3)>=8) f->pos=MEM32(arg(2));
-    else if (arg(4)!=4) return complete_io(arg(1),0xc0000003,0,5);
+    else if (arg(4)!=4) {fprintf(stderr,"File set %u\n",arg(4));return complete_io(arg(1),0xc0000003,0,5);}
     complete_io(arg(1),0,0,5);
 }
 static void system_time(void) {
@@ -285,6 +311,8 @@ static void query_directory(void) {
     }
     complete_io(io,0x80000006,0,10);
 }
+
+
 
 
 
