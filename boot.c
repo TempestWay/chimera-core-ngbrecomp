@@ -169,7 +169,13 @@ static void gpu_claim(void) {
 #include "timer.h"
 #include "threads.h"
 static void quantum(void) { if (count && !irql) schedule(); }
-void new_frame(void) {calls=0;}
+void new_frame(void) {
+    static uint64_t previous;
+    if (elapsed<previous+166667) elapsed=previous+166667;
+    previous=elapsed;
+    calls=0;
+    quantum();
+}
 static void delay_thread(void) {
     unsigned p=arg(2);
     if (!p) halt_at("Infinite wait",last);
@@ -382,7 +388,7 @@ static void initialize_lock(void) {
 recomp_func_t recomp_lookup_kernel(uint32_t va) {
     uint32_t off=va-THUNKS;
     if (off>=IMPORTS*4 || (off&3)) return NULL;
-    if (calls<8000 && ordinal[off/4]!=277 && ordinal[off/4]!=294) fprintf(stderr,"[%08x] kernel %u at esp=%08x\n",last,ordinal[off/4],g_esp);
+    if (calls<8000 && elapsed<2000000 && ordinal[off/4]!=277 && ordinal[off/4]!=294) fprintf(stderr,"[%08x] kernel %u at esp=%08x\n",last,ordinal[off/4],g_esp);
     switch (ordinal[off/4]) {
         case 189: return new_event;
         case 225: return signal_event;
@@ -534,6 +540,7 @@ int xbox_guest_set_event(uint32_t handle) {
 
 
 void ngb_wait_us(int64_t us){if (us>0) elapsed+=(uint64_t)us*10;}
+
 
 
 

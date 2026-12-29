@@ -72,7 +72,7 @@ static void open_file(int create) {
     fprintf(stderr,"Open %s options=%x\n",rel,options);
     int index=disc_index(rel);
     if ((options&1) && (!*rel || !strncasecmp(rel,"Device/Harddisk0/Partition",26) ||
-                        (rel[1]==':' && !rel[2]))) index=-2;
+                        (rel[1]==':' && (!rel[2] || !strcmp(rel+2,"/"))))) index=-2;
     if (options&1) for (unsigned j=1;j<4;j++) {
         size_t len=strlen(folders[j])-1;
         if (!strncasecmp(rel,folders[j],len) && (!rel[len] || !strcmp(rel+len,"/"))) index=-2-(int)j;
@@ -283,6 +283,7 @@ static void query_directory(void) {
     }
     complete_io(io,0x80000006,0,10);
 }
+
 
 
 
