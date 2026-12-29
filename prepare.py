@@ -47,3 +47,9 @@ Path('build/kernel').mkdir(exist_ok=True)
 src=Path('upstream/src/d3d/compat/kernel/kernel.h').read_text()
 src=src.replace('extern "C" ptrdiff_t g_xbox_mem_offset;', 'extern "C" uintptr_t ngb_address(uint32_t);')
 Path('build/kernel/kernel.h').write_text(src.replace('uintptr_t(va) + uintptr_t(g_xbox_mem_offset)','ngb_address(va)'))
+# Use the portable integrity routines from the pinned Xbox kernel.
+src=(kernel/'kernel.h').read_text()
+types=src[src.index('typedef struct _XBOX_SHA_CONTEXT'):src.index('*PXBOX_RC4_CONTEXT;')+len('*PXBOX_RC4_CONTEXT;')]
+src=(kernel/'kernel_crypto.c').read_text()
+impl=src[src.index('static ULONG sha1_rotate_left'):src.index('\n}',src.index('VOID __stdcall xbox_XcHMAC'))+2]
+Path('build/integrity.h').write_text('typedef unsigned char UCHAR; typedef uint32_t ULONG;\n#define SecureZeroMemory(p,n) explicit_bzero(p,n)\n'+types+'\n'+impl.replace('VOID __stdcall','static void'))

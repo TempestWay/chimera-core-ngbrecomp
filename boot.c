@@ -118,6 +118,16 @@ static void finish(uint32_t value,unsigned count) {
     g_eax=value;
     g_esp+=4+4*count;
 }
+#include "integrity.h"
+static void *buffer_arg(unsigned i,unsigned len){
+    uint32_t p=arg(i);
+    if((uint64_t)p+len>0x4000000)halt_at("Buffer",p);
+    return p?(void*)XBOX_PTR(p):NULL;
+}
+static void sha_init(void){xbox_XcSHAInit(buffer_arg(0,92));finish(0,1);}
+static void sha_update(void){xbox_XcSHAUpdate(buffer_arg(0,92),buffer_arg(1,arg(2)),arg(2));finish(0,3);}
+static void sha_final(void){xbox_XcSHAFinal(buffer_arg(0,92),buffer_arg(1,20));finish(0,2);}
+static void digest(void){xbox_XcHMAC(buffer_arg(0,arg(1)),arg(1),buffer_arg(2,arg(3)),arg(3),buffer_arg(4,arg(5)),arg(5),buffer_arg(6,20));finish(0,7);}
 #include "vm.h"
 static void stack_create(void){
     unsigned size=arg(0),base=allocate_pages(size,0,UINT32_MAX,PAGE,4);
@@ -403,7 +413,7 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
         case 143: return set_priority;
         case 144: return set_boost;
         case 124: return get_priority;
-        case 207: return query_directory; case 169: return stack_create; case 170: return stack_delete; case 181: return memory_stats; case 128: return system_time;
+        case 207: return query_directory; case 169: return stack_create; case 170: return stack_delete; case 181: return memory_stats; case 335:return sha_init; case 336:return sha_update; case 337:return sha_final; case 340:return digest; case 128: return system_time;
         case 226: return nt_set_information;
         case 236: return nt_write;
         case 196: return disk_control;
@@ -540,6 +550,7 @@ int xbox_guest_set_event(uint32_t handle) {
 
 
 void ngb_wait_us(int64_t us){if (us>0) elapsed+=(uint64_t)us*10;}
+
 
 
 
