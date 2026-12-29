@@ -93,7 +93,11 @@ int recomp_capture_entry(uint32_t va) {
     }
     if (va==0x2fe1d0 && !(frame_id%60)) fprintf(stderr,"Stage task %08x input %x\n",MEM32(g_esp),MEM32(0xd219a8));
     last=va;
-    if (!(++calls%1024)) quantum(); if (calls>4000000) halt_at("Budget",va);
+    ++calls;
+    // Do not preempt XDK/CRI while a request is being published. Kernel
+    // waits and the frame boundary still yield to the streaming workers.
+    if (!(calls%1024) && (va<0x320000 || !frame_id)) quantum();
+    if (calls>4000000) halt_at("Budget",va);
     return 0;
 }
 void recomp_spin_pause(uint32_t va) {halt_at("Spin",va);}
@@ -564,6 +568,7 @@ int xbox_guest_set_event(uint32_t handle) {
 
 
 void ngb_wait_us(int64_t us){if (us>0) elapsed+=(uint64_t)us*10;}
+
 
 
 
