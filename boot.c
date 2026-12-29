@@ -21,6 +21,29 @@ _Noreturn void halt_at(const char *reason, uint32_t id) {
     longjmp(exit_point,1);
 }
 
+// OHCI bring-up with two empty root ports per controller. The translated
+// loads/stores use lvalues, so settle command bits on the next access.
+static uint32_t usb_regs[2][1028], usb_cycles[2];
+static uintptr_t usb_address(uint32_t va) {
+    unsigned bus=(va>>15)&1, offset=va&4095;
+    uint32_t *reg=usb_regs[bus];
+    if (!usb_cycles[bus]++) {
+        reg[0x34/4]=0x27782edf;
+        reg[0x48/4]=0x202;
+    }
+    reg[0]=0x10;
+    if (reg[2]&1) {
+        reg[1]&=~0xc0u;
+        reg[2]=reg[3]=reg[4]=0;
+    }
+    reg[3]=0;
+    reg[4]&=~reg[5];
+    reg[5]=0;
+    reg[0x38/4]=(usb_cycles[bus]*977)&0x3fff;
+    reg[0x3c/4]=(usb_cycles[bus]>>3)&0xffff;
+    reg[0x54/4]=reg[0x58/4]=0x100;
+    return (uintptr_t)reg+offset;
+}
 static uint8_t kernel_page[4096+16];
 uintptr_t ngb_address(uint32_t va) {
     if (va-0x80010000u<4096) return (uintptr_t)kernel_page+(va-0x80010000u);
@@ -28,6 +51,7 @@ uintptr_t ngb_address(uint32_t va) {
     if (va-0x80000000u<0x04000000u || va-0xf0000000u<0x04000000u)
         va&=0x03ffffff;
     if (va<0x04000000) return (uintptr_t)g_xbox_mem_offset+va;
+    if ((va&0xffff7000u)==0xfed00000u) return usb_address(va);
     halt_at("Unmapped",va);
 }
 
@@ -84,6 +108,14 @@ static void finish(uint32_t value,unsigned count) {
 }
 #include "vm.h"
 #include "timer.h"
+static void delay_thread(void) {
+    unsigned p=arg(2);
+    if (!p) halt_at("Infinite wait",last);
+    uint64_t due=MEM32(p)|((uint64_t)MEM32(p+4)<<32);
+    if ((int64_t)due<0) elapsed-=due;
+    finish(0,3);
+}
+static void stall_cpu(void) { elapsed+=10ull*arg(0); finish(0,1); }
 #include "status.h"
 #include <strings.h>
 static struct {char name[128],target[256];} links[16];
@@ -293,6 +325,8 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
         case 150: return set_timer_ex;
         case 160: case 161: return change_level;
         case 46: return pci_config;
+        case 99: return delay_thread;
+        case 151: return stall_cpu;
         case 98: return connect_interrupt;
         case 100: return disconnect_interrupt;
         case 109: return init_interrupt;
@@ -372,22 +406,3 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
