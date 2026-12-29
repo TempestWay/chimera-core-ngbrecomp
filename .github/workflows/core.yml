@@ -1,0 +1,43 @@
+name: miniBox x86_64
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ToolAssisted-run/chimera-common-minibox
+          ref: d675069680e060c1307453bc2833b99f3006594e
+          path: kit
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: gamboozino/ngbrecomp
+          ref: 41f8480b08422d0dd35972d912de3fb5ccc0bc51
+          path: upstream
+          submodules: recursive
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y meson ninja-build libxxhash-dev
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: kit/build/cpp
+          key: minibox-ubuntu24-d6750696-v1
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          meson setup kit/build/cpp kit -Dguest_cpp=true
+          ninja -C kit/build/cpp > build.log || { tail -100 build.log; exit 1; }
+      - name: Build miniBox disc loader
+        run: bash build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ngbrecomp-x86_64
+          path: build/ngbrecomp.chimeraCore
+          if-no-files-found: error
+

@@ -1,0 +1,8 @@
+build/
+kit/
+upstream/
+*.iso
+*.xbe
+*.afs
+*.chimeraCore
+*.chimeraProject
