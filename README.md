@@ -18,7 +18,14 @@ No Chimera Windows x64 de 12/12/2026 (414da0c9), coloque `ngbrecomp.chimeraCore`
 
 Para repetir o teste com o runner de 12/12, execute `./test.ps1 -Iso "caminho da ISO" -Core "caminho do core"`. Cada teste cria um projeto novo em `build` e grava uma captura e a memória da sessão. Use `-Frames 120` para um teste de dois segundos. O teste falha se o core relatar uma interrupção ou se o Vulkan não devolver nenhuma imagem. Um quadro preto ainda pode passar nesse teste.
 
-Para repetir a sequência do Capítulo 1, use o roteiro de controle em `tests/chapter1.txt` com o argumento `--movie` do chimera-run ao criar o projeto. Execute 3.500 quadros com `--gpu`. A sequência começa sem dados salvos e usa Start + Back no prólogo. A posição exata dos eventos pode variar. A compilação testada veio do [Actions 52624033986](https://github.com/TempestWay/chimera-core-ngbrecomp/actions/runs/52624033986), commit `c02a575`.
+Para repetir a sequência do Capítulo 1, use o roteiro de controle em `tests/chapter1.txt` com o argumento `--movie` do chimera-run ao criar o projeto. Execute 3.500 quadros com `--gpu`. A sequência começa sem dados salvos e usa Start + Back no prólogo. A posição exata dos eventos pode variar. A compilação testada veio do [Actions 52628443267](https://github.com/TempestWay/chimera-core-ngbrecomp/actions/runs/52628443267), commit `30ed72e`.
+
+## Verificação de TAS
+
+Os dois testes usam os parâmetros `-Iso` e `-Core` de `test.ps1` e criam projetos isolados em `build`.
+
+- `test-saves.ps1` exporta o arquivo após 620 quadros, monta o ZIP em um novo projeto e compara duas execuções de 120 quadros. O jogo leu `T:/system.dat`. O teste com dados sintéticos da CI cobre um diretório em U e um arquivo de 512 KiB. Ainda falta validar uma gravação de progresso em uma estátua.
+- `test-state.ps1` salva após o quadro de índice 3199 e restaura em outro processo com as entradas seguintes. O runner 414da0c9 começa a ler o roteiro na primeira linha ao carregar um estado. Por isso o segundo projeto usa o trecho a partir do índice 3200. O core recria o dispositivo Vulkan ao mudar de contexto. A RAM, a captura e o arquivo de save coincidiram ao fim dos 300 quadros seguintes. Isso não testa todos os quadros intermediários, o áudio ou uma sequência longa de cargas.
 
 ## Compilação e limites
 

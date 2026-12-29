@@ -25,6 +25,7 @@ try {
         Invoke-SaveReplay seeded.chimeraProject $name 120
         if (!(Select-String -Path "$name.log" -Pattern 'NGB imported .*system.dat slot [0-9]+')) {throw 'Missing system.dat'}
     }
+    if ((Get-FileHash clean/5443000D.ngbs).Hash -ne (Get-FileHash first/5443000D.ngbs).Hash) {throw 'Unexpected change to initial save'}
     foreach($suffix in '/5443000D.ngbs','.ram','.tga') {
         $hash=(Get-FileHash "first$suffix").Hash
         if($hash -ne (Get-FileHash "second$suffix").Hash) {throw "Mismatch $suffix"}
