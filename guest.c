@@ -257,13 +257,16 @@ void ngb_frame(uint32_t *src,unsigned w,unsigned h) {
     static unsigned copies; if (copies++<8) fprintf(stderr,"NGB frame %u x %u\n",w,h);
     unsigned width=(w==720 && h==480)?W:w*H/h;
     if (width>W) width=W;
-    memset(screen,0,sizeof screen);
-    for (unsigned y=0;y<H;y++) for(unsigned x=0;x<width;x++)
-        screen[y][(W-width)/2+x]=src[(y*h/H)*w+x*w/width]|0xff000000u;
+    static unsigned map[W], lastW, lastWidth;
+    if (width!=lastWidth || w!=lastW) {
+        for (unsigned x=0;x<width;x++) map[x]=x*w/width;
+        lastWidth=width;
+        lastW=w;
+    }
+    if (width<W) memset(screen,0,sizeof screen);
+    for (unsigned y=0;y<H;y++) {
+        uint32_t *row=src+(y*h/H)*w;
+        uint32_t *dst=screen[y]+(W-width)/2;
+        for(unsigned x=0;x<width;x++) dst[x]=row[map[x]]|0xff000000u;
+    }
 }
-
-
-
-
-
-

@@ -12,7 +12,7 @@ s=p.read_text().replace(' | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT','')
 s=s.replace('if (volkGetInstanceVersion() == 0 && volkInitialize() != VK_SUCCESS) return false;', '''auto lookup = (PFN_vkGetInstanceProcAddr)chimera_vk_lookup("vkGetInstanceProcAddr");
     if (!lookup) return false;
     volkInitializeCustom(lookup);''')
-s=s.replace('d_.vkQueueSubmit(queue_', 'if (ring_mem_) vmaFlushAllocation(vma_,ring_mem_,0,VK_WHOLE_SIZE);\n    d_.vkQueueSubmit(queue_')
+s=s.replace('d_.vkQueueSubmit(queue_', 'if (ring_mem_ && ring_pos_) vmaFlushAllocation(vma_,ring_mem_,VkDeviceSize(slot_)*(kRingSize/2),ring_pos_);\n    d_.vkQueueSubmit(queue_')
 p.write_text('extern "C" void *chimera_vk_lookup(const char*);\n'+s)
 p=root/'vk/backend_present.cpp'
 s=p.read_text()
@@ -36,4 +36,5 @@ s=s.replace('void VulkanBackend::CacheSavePipelinesSoon() {','void VulkanBackend
 p.write_text(s)
 p=root/'vk/backend.cpp'
 p.write_text(p.read_text().replace('prewarm_ = std::thread([this, msaa] { WarmSamples(uint32_t(msaa)); });','WarmSamples(uint32_t(msaa));'))
+
 
