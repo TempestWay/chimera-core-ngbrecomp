@@ -114,7 +114,8 @@ static void nt_read(void) {
     File *f=file_for(arg(0));
     uint32_t io=arg(4),buf=arg(5),n=arg(6),offset=arg(7);
     if (!f || f->index<0) return complete_io(io,0xc0000008,0,8);
-    if (arg(1)||arg(2)) halt_at("Async read",arg(0));
+    if (arg(2)) halt_at("Read APC",arg(0));
+    if (arg(1)) {extern int xbox_guest_set_event(uint32_t); if (!xbox_guest_set_event(arg(1))) halt_at("Read event",arg(1));}
     uint32_t pos=offset?MEM32(offset):f->pos;
     if (pos==0xfffffffe) pos=f->pos;
     unsigned length=file_length(f->index);
@@ -274,3 +275,4 @@ static void query_directory(void) {
     }
     complete_io(io,0x80000006,0,10);
 }
+

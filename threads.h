@@ -85,19 +85,19 @@ static void start_thread(void) {
     finish(0,10);
 }
 static void adjust_suspend(int add) {
-    unsigned i=arg(0)-BASE;
+    unsigned i=arg(0)==0xfffffffeu?active:arg(0)-BASE;
     if (i>=count) return finish(0xc0000008,2);
     unsigned *v=&tasks[i].suspended;
     if (arg(1)) MEM32(arg(1))=*v;
     if (add || *v) *v+=add?1:-1;
     finish(0,2);
-    if (i==active && *v) schedule();
+    if ((i==active && *v) || (!add && !*v)) schedule();
 }
 static void resume_task(void){adjust_suspend(0);}
 static void suspend_task(void){adjust_suspend(1);}
 static void yield_task(void){finish(0,0);schedule();}
 static void reference_task(void){
-    unsigned i=arg(0)-BASE;
+    unsigned i=arg(0)==0xfffffffeu?active:arg(0)-BASE;
     if (i>=count) return finish(0xc0000008,3);
     MEM32(arg(2))=tasks[i].object;
     finish(0,3);
@@ -140,4 +140,5 @@ static void wait_for(unsigned n){
 }
 static void wait_short(void){wait_for(3);}
 static void wait_ex(void){wait_for(4);}
+
 

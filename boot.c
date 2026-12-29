@@ -69,6 +69,7 @@ uintptr_t ngb_address(uint32_t va) {
 static void advance_timers(void), quantum(void);
 int recomp_capture_entry(uint32_t va) {
     advance_timers();
+    if (va==0x30da60) {extern void poll_pad(void);poll_pad();}
     uint32_t dev=MEM32(0x3d83c8);
     if (dev==0x3d5f20) {
         uint32_t fence=MEM32(dev+0x30);
@@ -76,6 +77,7 @@ int recomp_capture_entry(uint32_t va) {
             (fence<0x4000000 || fence-0x80000000u<0x4000000))
             MEM32(fence)=MEM32(dev+0x2c);
     }
+    if (calls>=999970) fprintf(stderr,"Call %08x from %08x esp=%08x\n",va,MEM32(g_esp),g_esp);
     last=va;
     if (!(++calls%4096)) quantum(); if (calls>1000000) halt_at("Budget",va);
     return 0;
@@ -514,3 +516,5 @@ int xbox_guest_set_event(uint32_t handle) {
 
 
 void ngb_wait_us(int64_t us){if (us>0) elapsed+=(uint64_t)us*10;}
+
+

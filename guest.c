@@ -172,7 +172,18 @@ ECL_EXPORT int Init(void) {
     line(420,"Startup diagnostics only. Gameplay unavailable.",0xffffb48b);
     return 1;
 }
-ECL_EXPORT void SetButton(int index,int down) {}
+static uint8_t buttons[14];
+ECL_EXPORT void SetButton(int index,int down) {
+    if ((unsigned)index<14) buttons[index]=!!down;
+}
+// Feed the XInput report just before the title computes presses and repeats.
+void poll_pad(void) {
+    uint8_t *report=ram+0xd21780+0x1d;
+    ram[0xd21980]|=1;
+    report[0]=buttons[0]|buttons[1]<<1|buttons[2]<<2|buttons[3]<<3|buttons[10]<<4|buttons[11]<<5;
+    report[1]=0;
+    for(int i=0;i<8;i++) report[i+2]=buttons[i<6?4+i:6+i]?255:0;
+}
 extern const char *boot(uint8_t *memory);
 extern void ngb_ctx_switch(void **save,void *load);
 static void *host_sp,*game_sp;
@@ -238,3 +249,4 @@ void ngb_frame(uint32_t *src,unsigned w,unsigned h) {
     for (unsigned y=0;y<H;y++) for(unsigned x=0;x<width;x++)
         screen[y][(W-width)/2+x]=src[(y*h/H)*w+x*w/width]|0xff000000u;
 }
+

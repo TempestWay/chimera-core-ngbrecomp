@@ -13,7 +13,7 @@ config=dict(coreName='ngbrecomp',kind='game',systemId='NGB',
     systemNames={'NGB':'Ninja Gaiden Black (disc diagnostics)'},
     author='gamboozino (ngbrecomp), TempestWay (Chimera)',url=url,
     version=version,runsOn=['windows-x86_64','linux-x86_64'],romFile='rom',
-    deterministic=False,memoryLayoutMiB=[128,4,8,4,128],
+    deterministic=False,memoryLayoutMiB=[128,4,8,4,768],
     video=dict(drawEveryFrame=True,width=960,height=540,vsyncNumerator=60,
                vsyncDenominator=1,getBgra='GetVideoBgra'),
     audio=dict(samplesPerFrame=800,channels=2,rate=48000,get='GetAudio'),
@@ -33,4 +33,5 @@ with ZipFile('build/ngbrecomp.chimeraCore','w',ZIP_DEFLATED) as z:
     z.write('build/core.wbx','core.wbx')
     z.writestr('LICENSES.md','\n\n'.join(Path(p).read_text() for p in
         ['upstream/LICENSE','upstream/THIRD_PARTY.md','kit/LICENSE','kit/NOTICE','/usr/share/doc/libxxhash-dev/copyright']))
+
 
