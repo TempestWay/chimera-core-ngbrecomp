@@ -10,7 +10,7 @@ build/vm_test
 kit="$PWD/kit"
 mb="$kit/build/cpp"
 sr="$mb/guest-sysroot"
-gcc -O2 -specs "$sr/lib/musl-gcc.specs" -fvisibility=hidden -mcmodel=large \
+gcc -O2 -fno-optimize-sibling-calls -specs "$sr/lib/musl-gcc.specs" -fvisibility=hidden -mcmodel=large \
   -fcf-protection=none -fno-stack-protector -mstack-protector-guard=global \
   -fno-pic -fno-pie -DCHIMERA_GUEST -I"$kit/extern/emulibc" \
   -I"$kit/source/guest/include" -I"$kit/extern/jsmn" -Ibuild -Iupstream/src \
@@ -18,6 +18,7 @@ gcc -O2 -specs "$sr/lib/musl-gcc.specs" -fvisibility=hidden -mcmodel=large \
   -T "$kit/source/guest/linkscript.T" "$mb/source/guest/emulibc.c.o" \
   -o build/core.wbx
 python3 package.py
+
 
 
 

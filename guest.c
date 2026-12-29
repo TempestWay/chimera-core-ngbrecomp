@@ -184,6 +184,7 @@ void frame_boundary(void) {
     ngb_ctx_switch(&game_sp,host_sp);
 }
 static void run_game(void) {
+    fprintf(stderr,"NGB game stack active\n");
     const char *report=boot(ram);
     fprintf(stderr,"NGB boot: %s\n",report);
     extern const char *video_info(void);
@@ -196,12 +197,17 @@ static void run_game(void) {
 ECL_EXPORT void FrameAdvance(uint64_t frame) {
     if (stopped) return;
     if (!game_sp) {
+        fprintf(stderr,"NGB preparing stack\n");
+        for (size_t i=0;i<sizeof game_stack;i+=4096)
+            ((volatile uint8_t*)game_stack)[i]=0;
         uint64_t *sp=game_stack+1024*1024-9;
         sp[0]=0x037f00001f80ull;
         sp[7]=(uintptr_t)run_game;
         game_sp=sp;
     }
+    fprintf(stderr,"NGB resume %u\n",swaps);
     ngb_ctx_switch(&host_sp,game_sp);
+    fprintf(stderr,"NGB suspended %u\n",swaps);
 }
 ECL_EXPORT uint32_t *GetVideoBgra(void) {return screen[0];}
 ECL_EXPORT int GetVideoWidth(void) {return W;}
@@ -213,6 +219,7 @@ ECL_EXPORT const char *GetMemoryDomainName(int i) {return i?NULL:"RAM";}
 ECL_EXPORT uint8_t *GetMemoryDomainPtr(int i) {return i?NULL:ram;}
 ECL_EXPORT int64_t GetMemoryDomainSize(int i) {return i?0:RAM_SIZE;}
 ECL_EXPORT int GetMemoryDomainWritable(int i) {return 0;}
+
 
 
 
