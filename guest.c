@@ -153,11 +153,20 @@ ECL_EXPORT int Init(void) {
     snprintf(detail,sizeof detail,"%d files checked (size and edge hashes)",NGB_MANIFEST_COUNT);
     line(240,detail,0xffdddddd);
     line(290,"64 MiB Xbox RAM    /    preload sections mapped",0xffdddddd);
-    line(420,"Disc diagnostics only. Game runtime unavailable.",0xffffb48b);
+    line(420,"Startup diagnostics only. Gameplay unavailable.",0xffffb48b);
     return 1;
 }
 ECL_EXPORT void SetButton(int index,int down) {}
-ECL_EXPORT void FrameAdvance(uint64_t frame) {}
+extern const char *boot(uint8_t *memory);
+static int started;
+ECL_EXPORT void FrameAdvance(uint64_t frame) {
+    if (!started) {
+        started=1;
+        const char *report=boot(ram);
+        fprintf(stderr,"NGB boot: %s\n",report);
+        line(360,report,0xfff0ac88);
+    }
+}
 ECL_EXPORT uint32_t *GetVideoBgra(void) {return screen[0];}
 ECL_EXPORT int GetVideoWidth(void) {return W;}
 ECL_EXPORT int GetVideoHeight(void) {return H;}
@@ -168,3 +177,4 @@ ECL_EXPORT const char *GetMemoryDomainName(int i) {return i?NULL:"RAM";}
 ECL_EXPORT uint8_t *GetMemoryDomainPtr(int i) {return i?NULL:ram;}
 ECL_EXPORT int64_t GetMemoryDomainSize(int i) {return i?0:RAM_SIZE;}
 ECL_EXPORT int GetMemoryDomainWritable(int i) {return 0;}
+

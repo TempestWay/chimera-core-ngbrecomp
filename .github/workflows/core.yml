@@ -33,11 +33,26 @@ jobs:
         run: |
           meson setup kit/build/cpp kit -Dguest_cpp=true
           ninja -C kit/build/cpp > build.log || { tail -100 build.log; exit 1; }
-      - name: Build miniBox disc loader
+      - uses: actions/cache/restore@v4
+        id: game
+        with:
+          path: build/lifted
+          key: ngb-41f8480b-d6750696-${{ hashFiles('generated/*','compile.sh') }}
+      - if: steps.game.outputs.cache-hit != 'true'
+        name: Compile translated Xbox functions
+        run: bash compile.sh
+      - if: steps.game.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: build/lifted
+          key: ${{ steps.game.outputs.cache-primary-key }}
+      - name: Link miniBox startup probe
         run: bash build.sh
       - uses: actions/upload-artifact@v7
         with:
           name: ngbrecomp-x86_64
           path: build/ngbrecomp.chimeraCore
           if-no-files-found: error
+
+
 
