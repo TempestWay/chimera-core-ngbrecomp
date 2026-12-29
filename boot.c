@@ -87,6 +87,7 @@ static int read_string(uint32_t desc,char *out,unsigned size) {
     out[len]=0;
     return 1;
 }
+#include "files.h"
 static void create_link(void) {
     char name[128],target[256];
     if (!read_string(arg(0),name,sizeof name) || !read_string(arg(1),target,sizeof target))
@@ -183,6 +184,12 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
     uint32_t off=va-THUNKS;
     if (off>=IMPORTS*4 || (off&3)) return NULL;
     switch (ordinal[off/4]) {
+        case 187: return nt_close;
+        case 190: return nt_create;
+        case 202: return nt_open;
+        case 211: return nt_information;
+        case 218: return nt_volume;
+        case 219: return nt_read;
         case 97: return cancel_timer;
         case 129: return raise_dpc;
         case 149: return set_timer;
@@ -235,6 +242,7 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
+
 
 
 

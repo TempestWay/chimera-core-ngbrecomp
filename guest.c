@@ -54,7 +54,11 @@ static int index_dir(uint32_t sector, uint32_t size, const char *prefix, int dep
     return 1;
 }
 
-static int read_asset(int i,uint32_t offset,void *buf,size_t size) {
+int disc_index(const char *name) {return manifest_find(name);}
+uint32_t disc_length(int index) {
+    return (unsigned)index<NGB_MANIFEST_COUNT?s_game_manifest[index].size:0;
+}
+int read_asset(int i,uint32_t offset,void *buf,size_t size) {
     if ((unsigned)i>=NGB_MANIFEST_COUNT || !dvd.seen[i]) return 0;
     uint32_t len=s_game_manifest[i].size;
     if (offset>len || size>len-offset) return 0;
@@ -177,5 +181,6 @@ ECL_EXPORT const char *GetMemoryDomainName(int i) {return i?NULL:"RAM";}
 ECL_EXPORT uint8_t *GetMemoryDomainPtr(int i) {return i?NULL:ram;}
 ECL_EXPORT int64_t GetMemoryDomainSize(int i) {return i?0:RAM_SIZE;}
 ECL_EXPORT int GetMemoryDomainWritable(int i) {return 0;}
+
 
 
