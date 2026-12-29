@@ -7,64 +7,29 @@
 #define D3D_FUNCS_TABLE
 #include "d3d_funcs.h"
 static int installed;
-static VkInstance instance;
-static VkDevice device;
-static VkQueue queue;
-static uint64_t context;
-static char info[256]="Vulkan bridge inactive";
-const char *video_info(void) {return info;}
+#include "recomp_funcs.h"
+const char *video_info(void) {return installed?"Vulkan / D3D8":"Vulkan bridge inactive";}
 ECL_EXPORT void SetVulkanBridge(uint64_t fn) {
     installed=chimera_vk_install((chimera_vk_bridge_fn)(uintptr_t)fn);
 }
-#define LOAD(x) PFN_##x x=(PFN_##x)chimera_vk_lookup(#x); if (!x) return -1
-static int graphics_init(void) {
-    if (!installed) return -2;
-    if (device && context==chimera_vk_context_id()) return 0;
-    LOAD(vkCreateInstance);
-    LOAD(vkEnumeratePhysicalDevices);
-    LOAD(vkGetPhysicalDeviceProperties);
-    LOAD(vkGetPhysicalDeviceQueueFamilyProperties);
-    LOAD(vkCreateDevice);
-    LOAD(vkGetDeviceQueue);
-    VkApplicationInfo app={.sType=VK_STRUCTURE_TYPE_APPLICATION_INFO,.pApplicationName="ngbrecomp",.apiVersion=VK_API_VERSION_1_3};
-    VkInstanceCreateInfo ci={.sType=VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,.pApplicationInfo=&app};
-    if (vkCreateInstance(&ci,NULL,&instance)) return -3;
-    VkPhysicalDevice gpu[8];
-    uint32_t count=8;
-    if (vkEnumeratePhysicalDevices(instance,&count,gpu)<0) return -4;
-    for (unsigned i=0;i<count;i++) {
-        VkPhysicalDeviceProperties props;
-        vkGetPhysicalDeviceProperties(gpu[i],&props);
-        VkQueueFamilyProperties families[32];
-        uint32_t n=32;
-        vkGetPhysicalDeviceQueueFamilyProperties(gpu[i],&n,families);
-        for (unsigned j=0;j<n;j++) {
-            if (!(families[j].queueFlags&VK_QUEUE_GRAPHICS_BIT)) continue;
-            float priority=1;
-            VkDeviceQueueCreateInfo q={.sType=VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,.queueFamilyIndex=j,.queueCount=1,.pQueuePriorities=&priority};
-            VkDeviceCreateInfo d={.sType=VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,.queueCreateInfoCount=1,.pQueueCreateInfos=&q};
-            if (vkCreateDevice(gpu[i],&d,NULL,&device)) continue;
-            vkGetDeviceQueue(device,j,0,&queue);
-            if (!queue) return -5;
-            context=chimera_vk_context_id();
-            snprintf(info,sizeof info,"Vulkan %u.%u / %.39s",VK_VERSION_MAJOR(props.apiVersion),VK_VERSION_MINOR(props.apiVersion),props.deviceName);
-            return 0;
-        }
-    }
-    return -6;
-}
+extern void new_frame(void),frame_boundary(void);
+extern int d3d_hle_call(int,uint32_t *);
+extern void d3d_hle_after(int,const uint32_t *);
+#define CAPTURE uint32_t regs[8]={g_eax,g_ecx,g_edx,g_ebx,g_esp,g_ebp,g_esi,g_edi}
+static void swap(void) {new_frame();frame_boundary();}
 int d3d_hook(int fn) {
-    if (fn==D3DF_Direct3D_CreateDevice) {
-        int rc=graphics_init();
-        if (rc) snprintf(info,sizeof info,"Vulkan initialization unavailable (%d)",rc);
-        fprintf(stderr,"%s\n",info);
+    CAPTURE;
+    int took=installed && d3d_hle_call(fn,regs);
+    if(took) {
+        g_eax=regs[0];g_esp=regs[4];
+        if(fn==D3DF_D3DDevice_Swap) swap();
     }
-    fprintf(stderr,"D3D %s\n",d3d_funcs[fn].name);
-    return 0;
+    return took;
 }
-extern void frame_boundary(void);
 void d3d_after(int fn) {
-    if (fn==D3DF_D3DDevice_Swap) frame_boundary();
+    CAPTURE;
+    if(installed) d3d_hle_after(fn,regs);
+    if(fn==D3DF_D3DDevice_Swap) swap();
 }
 int xbox_OhciRead32(uint32_t va,uint32_t *value) {return 0;}
 int xbox_OhciWrite32(uint32_t va,uint32_t value) {return 0;}
@@ -76,4 +41,5 @@ extern _Noreturn void halt_at(const char *,uint32_t);
 void nv2a_vk_wait_progress(const uint32_t *word,uint32_t put,uint32_t ahead) {halt_at("GPU wait",put);}
 void nv2a_vk_wait_dma_get(uint32_t put,uint32_t ahead) {halt_at("DMA wait",put);}
 void d3d_visibility_hook(void) { /* The original visibility routine runs next. */ }
+
 

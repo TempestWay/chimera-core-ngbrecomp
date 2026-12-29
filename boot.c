@@ -66,7 +66,7 @@ uintptr_t ngb_address(uint32_t va) {
     halt_at("Unmapped",va);
 }
 
-static void advance_timers(void);
+static void advance_timers(void), quantum(void);
 int recomp_capture_entry(uint32_t va) {
     advance_timers();
     uint32_t dev=MEM32(0x3d83c8);
@@ -77,7 +77,7 @@ int recomp_capture_entry(uint32_t va) {
             MEM32(fence)=MEM32(dev+0x2c);
     }
     last=va;
-    if (++calls>100000) halt_at("Budget",va);
+    if (!(++calls%4096)) quantum(); if (calls>1000000) halt_at("Budget",va);
     return 0;
 }
 void recomp_spin_pause(uint32_t va) {halt_at("Spin",va);}
@@ -148,6 +148,8 @@ static void gpu_claim(void) {
 }
 #include "timer.h"
 #include "threads.h"
+static void quantum(void) { if (count && !irql) schedule(); }
+void new_frame(void) {calls=0;}
 static void delay_thread(void) {
     unsigned p=arg(2);
     if (!p) halt_at("Infinite wait",last);
@@ -507,6 +509,7 @@ int xbox_guest_set_event(uint32_t handle) {
     events[i].signaled=1;
     return 1;
 }
+
 
 
 
