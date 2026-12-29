@@ -468,6 +468,8 @@ const char *boot(uint8_t *memory) {
     MEM32(0x4020)=0x761000;
     MEM32(0x4028)=0x760000;
     MEM32(0x760028)=0x700000;
+    extern void dsound_hle_set_hrtf_tables(uint32_t,uint32_t);
+    dsound_hle_set_hrtf_tables(0x395430,0x383e70);
     kernel_data_init();
     if (!allocate_pages(128*1024,0x3fe0000,0x3ffffff,PAGE,4)) return "GPU memory reservation failed";
     init_partitions();
@@ -497,4 +499,16 @@ const char *boot(uint8_t *memory) {
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
 int64_t nv2a_present_now_us(void) {return elapsed/10;}
+
+volatile int apu_host_paused;
+uint32_t xbox_HeapAlloc(uint32_t size,uint32_t align) {
+    return allocate_pages(size,0,UINT32_MAX,align,4);
+}
+static struct {unsigned valid,signaled,automatic;} events[128];
+int xbox_guest_set_event(uint32_t handle) {
+    unsigned i=handle-0x6000;
+    if (i>=128 || !events[i].valid) return 0;
+    events[i].signaled=1;
+    return 1;
+}
 

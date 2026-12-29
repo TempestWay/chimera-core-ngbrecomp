@@ -177,6 +177,8 @@ extern const char *boot(uint8_t *memory);
 extern void ngb_ctx_switch(void **save,void *load);
 static void *host_sp,*game_sp;
 static int stopped;
+static int16_t samples[1600];
+extern void ngb_mix(int16_t *samples);
 static _Alignas(16) uint64_t game_stack[1024*1024];
 static unsigned swaps;
 void frame_boundary(void) {
@@ -195,7 +197,7 @@ static void run_game(void) {
     abort();
 }
 ECL_EXPORT void FrameAdvance(uint64_t frame) {
-    if (stopped) return;
+    if (stopped) {memset(samples,0,sizeof samples);return;}
     if (!game_sp) {
         fprintf(stderr,"NGB preparing stack\n");
         for (size_t i=0;i<sizeof game_stack;i+=4096)
@@ -207,18 +209,20 @@ ECL_EXPORT void FrameAdvance(uint64_t frame) {
     }
     fprintf(stderr,"NGB resume %u\n",swaps);
     ngb_ctx_switch(&host_sp,game_sp);
+    ngb_mix(samples);
     fprintf(stderr,"NGB suspended %u\n",swaps);
 }
 ECL_EXPORT uint32_t *GetVideoBgra(void) {return screen[0];}
 ECL_EXPORT int GetVideoWidth(void) {return W;}
 ECL_EXPORT int GetVideoHeight(void) {return H;}
-ECL_EXPORT int16_t *GetAudio(void) {static int16_t silence[1600];return silence;}
+ECL_EXPORT int16_t *GetAudio(void) {return samples;}
 ECL_EXPORT int GetAudioSampleCount(void) {return 800;}
 ECL_EXPORT int GetMemoryDomainCount(void) {return 1;}
 ECL_EXPORT const char *GetMemoryDomainName(int i) {return i?NULL:"RAM";}
 ECL_EXPORT uint8_t *GetMemoryDomainPtr(int i) {return i?NULL:ram;}
 ECL_EXPORT int64_t GetMemoryDomainSize(int i) {return i?0:RAM_SIZE;}
 ECL_EXPORT int GetMemoryDomainWritable(int i) {return 0;}
+
 
 
 

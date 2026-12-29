@@ -27,3 +27,23 @@ Path('build/disk.h').write_text(
     'static void partition_table(uint8_t *sector) {\n'+
     part('    static const struct { const char *name;', '    unsigned char sector[512];')+
     '    size_t i;\n'+part('    memset(sector,','    if (pwrite(').replace('sizeof(sector)','512')+'}\n')
+
+audio=Path('upstream/src/audio')
+src=(audio/'dsound_hle.cpp').read_text()
+src=src.replace('#include <SDL.h>','').replace('#include "nv2a_vk/host/threadload.h"','')
+src=src.replace('recomp_load_sample(RECOMP_LOAD_AUDIO);','')
+src=src[:src.index('void SdlCallback')]+"""
+void Start() {g_started=true;g_surround=false;}
+extern "C" void ngb_mix(int16_t *samples) {
+    float pcm[1600]={};
+    if (g_started) Pull(pcm,800);
+    for (int i=0;i<1600;i++) samples[i]=(int16_t)(32767*std::clamp(pcm[i],-1.f,1.f));
+}
+"""+src[src.index('void ReadFormat('):]
+Path('build/mixer.cpp').write_text(src)
+src=(audio/'dsound.c').read_text().split('void mcpx_apu_set_hrtf')[0]
+Path('build/sound.c').write_text(src.replace('#include "platform/vcpu.h"','#define XBOX_HAS_VCPU 0'))
+Path('build/kernel').mkdir(exist_ok=True)
+src=Path('upstream/src/d3d/compat/kernel/kernel.h').read_text()
+src=src.replace('extern "C" ptrdiff_t g_xbox_mem_offset;', 'extern "C" uintptr_t ngb_address(uint32_t);')
+Path('build/kernel/kernel.h').write_text(src.replace('uintptr_t(va) + uintptr_t(g_xbox_mem_offset)','ngb_address(va)'))
