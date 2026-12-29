@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Single-threaded startup probe. Stop at an unsupported call instead of
+// Stop at an unsupported call instead of
 // synthesizing a successful return or allowing the caller to continue.
 #include <stdio.h>
 #include <stdlib.h>
@@ -375,7 +375,7 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
         case 143: return set_priority;
         case 144: return set_boost;
         case 124: return get_priority;
-        case 128: return system_time;
+        case 207: return query_directory; case 128: return system_time;
         case 226: return nt_set_information;
         case 236: return nt_write;
         case 196: return disk_control;
@@ -507,5 +507,6 @@ int xbox_guest_set_event(uint32_t handle) {
     events[i].signaled=1;
     return 1;
 }
+
 
 

@@ -249,3 +249,28 @@ static void fs_control(void) {
     complete_io(arg(4),0xc00000bb,0,10);
 }
 
+#include <fnmatch.h>
+#include "game_manifest.h"
+static void query_directory(void) {
+    File *dir=file_for(arg(0));
+    unsigned io=arg(4),out=arg(5),cap=arg(6);
+    if (!dir || dir->index!=-2 || arg(7)!=1) return complete_io(io,0xc000000d,0,10);
+    if (arg(9)) dir->pos=0;
+    char pattern[256]="*";
+    if (arg(8) && !read_string(arg(8),pattern,sizeof pattern)) return complete_io(io,0xc000000d,0,10);
+    for (;dir->pos<NGB_MANIFEST_COUNT;dir->pos++) {
+        const NgbManifestFile *f=&s_game_manifest[dir->pos];
+        if (strpbrk(f->path,"/\\") || fnmatch(pattern,f->path,FNM_CASEFOLD)) continue;
+        unsigned n=strlen(f->path);
+        if (cap<64+n) return complete_io(io,0x80000005,0,10);
+        memset((void*)XBOX_PTR(out),0,64+n);
+        MEM32(out+4)=dir->pos++;
+        MEM32(out+40)=f->size;
+        MEM32(out+48)=(f->size+2047)&~2047u;
+        MEM32(out+56)=1;
+        MEM32(out+60)=n;
+        memcpy((void*)XBOX_PTR(out+64),f->path,n);
+        return complete_io(io,0,64+n,10);
+    }
+    complete_io(io,0x80000006,0,10);
+}

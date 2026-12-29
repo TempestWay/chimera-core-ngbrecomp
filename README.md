@@ -2,7 +2,7 @@
 
 Não ofereço suporte nem me responsabilizo pelo uso do código.
 
-**Experimental, ainda sem gameplay.** O core inicia o código recompilado de Ninja Gaiden Black USA (5443000D) e mostra onde a execução para. A tela é de diagnóstico. O menu do jogo, o renderizador Vulkan, o mixer de áudio, os controles e os saves ainda não estão integrados.
+**Experimental, ainda sem gameplay.** O core inicia o código recompilado de Ninja Gaiden Black USA (5443000D) e mostra onde a execução para. A tela é de diagnóstico. A ponte Vulkan cria o dispositivo e o mixer DirectSound fornece blocos estéreo de 800 amostras. A imagem do jogo, os controles e os saves ainda estão pendentes.
 
 ## Teste
 
@@ -16,6 +16,7 @@ O Actions compila o código C com o kit miniBox d6750696, testa as operações d
 
 Mantenha o repositório privado. A pasta `generated` contém código derivado do executável da cópia do usuário. A ISO, o XBE e os arquivos de mídia ficam fora do Git. O modelo de registradores vem do xboxrecomp e o acesso à memória foi adaptado em `generated/recomp_types.h`.
 
-A tradução gerou 11.370 funções. O upstream fornece outras 209 manualmente. Nesta etapa, as chamadas a essas implementações interrompem o teste e mostram o endereço solicitado. O gerador também relatou 176 destinos sem função identificada e 181 instruções sem tradução. O teste usa uma única thread e um subconjunto das chamadas de kernel.
+A tradução gerou 11.370 funções. O upstream fornece outras 209 manualmente. As funções manuais ainda sem integração interrompem a execução e mostram o endereço solicitado. O gerador também relatou 176 destinos sem função identificada e 181 instruções sem tradução. O teste usa threads cooperativas e um subconjunto das chamadas de kernel.
 
 Integração GPLv3. Fonte Noto Sans Bold sob SIL OFL 1.1.
+
