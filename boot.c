@@ -107,24 +107,6 @@ recomp_func_t recomp_lookup_manual(uint32_t va) {return NULL;}
 #define IMPORTS 145
 #define THUNKS 0xfe000000u
 static uint32_t ordinal[IMPORTS];
-static int main_thread;
-static void start_thread(void) {
-    uint32_t args=g_esp+4;
-    uint32_t handle=MEM32(args), ctx1=MEM32(args+20), ctx2=MEM32(args+24);
-    uint32_t routine=MEM32(args+36);
-    if (main_thread) halt_at("Worker thread",routine);
-    recomp_func_t fn=recomp_lookup(routine);
-    if (!fn || routine!=0x3298ad) halt_at("Thread entry",routine);
-    main_thread=1;
-    if (handle) MEM32(handle)=0xbeef0001;
-    g_esp-=12;
-    MEM32(g_esp)=0;
-    MEM32(g_esp+4)=ctx1;
-    MEM32(g_esp+8)=ctx2;
-    fn();
-    halt_at("Thread exit",routine);
-}
-// With only the initial thread active, a critical section never contends.
 static void critical_section(void) {
     g_eax=0;
     g_esp+=8;
@@ -165,11 +147,12 @@ static void gpu_claim(void) {
     finish(0x84000000-n,2);
 }
 #include "timer.h"
+#include "threads.h"
 static void delay_thread(void) {
     unsigned p=arg(2);
     if (!p) halt_at("Infinite wait",last);
     uint64_t due=MEM32(p)|((uint64_t)MEM32(p+4)<<32);
-    if ((int64_t)due<0) elapsed-=due;
+    tasks[active].wake=(int64_t)due<0?elapsed-due:due; schedule(); tasks[active].wake=0;
     finish(0,3);
 }
 static void stall_cpu(void) { elapsed+=10ull*arg(0); finish(0,1); }
@@ -379,6 +362,19 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
     if (off>=IMPORTS*4 || (off&3)) return NULL;
     if (ordinal[off/4]!=277 && ordinal[off/4]!=294) fprintf(stderr,"[%08x] kernel %u at esp=%08x\n",last,ordinal[off/4],g_esp);
     switch (ordinal[off/4]) {
+        case 189: return new_event;
+        case 225: return signal_event;
+        case 233: return wait_short;
+        case 234: return wait_ex;
+        case 224: return resume_task;
+        case 231: return suspend_task;
+        case 238: return yield_task;
+        case 258: return terminate_task;
+        case 246: return reference_task;
+        case 250: return dereference_task;
+        case 143: return set_priority;
+        case 144: return set_boost;
+        case 124: return get_priority;
         case 128: return system_time;
         case 226: return nt_set_information;
         case 236: return nt_write;
@@ -504,11 +500,12 @@ volatile int apu_host_paused;
 uint32_t xbox_HeapAlloc(uint32_t size,uint32_t align) {
     return allocate_pages(size,0,UINT32_MAX,align,4);
 }
-static struct {unsigned valid,signaled,automatic;} events[128];
+
 int xbox_guest_set_event(uint32_t handle) {
     unsigned i=handle-0x6000;
     if (i>=128 || !events[i].valid) return 0;
     events[i].signaled=1;
     return 1;
 }
+
 
