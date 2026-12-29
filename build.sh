@@ -3,6 +3,8 @@ mkdir -p build
 cp /usr/include/xxhash.h build/
 python3 prepare.py
 python3 stops.py
+gcc -O2 vm_test.c -o build/vm_test
+build/vm_test
 kit="$PWD/kit"
 mb="$kit/build/cpp"
 sr="$mb/guest-sysroot"
@@ -14,4 +16,5 @@ gcc -O2 -specs "$sr/lib/musl-gcc.specs" -fvisibility=hidden -mcmodel=large \
   -T "$kit/source/guest/linkscript.T" "$mb/source/guest/emulibc.c.o" \
   -o build/core.wbx
 python3 package.py
+
 

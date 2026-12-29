@@ -72,6 +72,7 @@ static void finish(uint32_t value,unsigned count) {
     g_eax=value;
     g_esp+=4+4*count;
 }
+#include "vm.h"
 static void register_shutdown(void) {
     // No shutdown callbacks are run during the boot probe.
     finish(0,2);
@@ -104,6 +105,9 @@ recomp_func_t recomp_lookup_kernel(uint32_t va) {
         case 47: return register_shutdown;
         case 107: return initialize_dpc;
         case 113: return initialize_timer;
+        case 184: return vm_alloc;
+        case 199: return vm_free;
+        case 217: return vm_query;
         case 291: return initialize_lock;
         case 255: return start_thread;
         case 277: case 294: return critical_section;
@@ -137,6 +141,7 @@ const char *boot(uint8_t *memory) {
     return result;
 }
 uint64_t xbox_ReadTimeStampCounter(void) {static uint64_t ticks;return ticks+=733;}
+
 
 
 
