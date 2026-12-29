@@ -13,10 +13,31 @@ static File descriptors[FILE_COUNT];
 #define TEMP_SIZE 65536
 static struct {char name[512]; uint32_t size; uint8_t data[TEMP_SIZE];} scratch[32];
 #include "disk.h"
+// Raw volumes store only touched blocks. No multi-gigabyte backing file.
+static uint8_t *blocks[6][0x465400/128+1];
+static int block_io(unsigned id,unsigned pos,uint8_t *buf,unsigned n,int write) {
+    while (n) {
+        unsigned page=pos/TEMP_SIZE,off=pos%TEMP_SIZE;
+        unsigned take=n<TEMP_SIZE-off?n:TEMP_SIZE-off;
+        if (page>=sizeof blocks[0]/sizeof blocks[0][0]) return 0;
+        uint8_t *p=blocks[id][page];
+        if (write) {
+            if (!p) blocks[id][page]=p=calloc(1,TEMP_SIZE);
+            if (!p) return 0;
+            memcpy(p+off,buf,take);
+        } else if (p) memcpy(buf,p+off,take);
+        else memset(buf,0,take);
+        pos+=take;
+        buf+=take;
+        n-=take;
+    }
+    return 1;
+}
 static void init_partitions(void) {
     for (unsigned i=0;i<6;i++) {
         snprintf(scratch[i].name,sizeof scratch[i].name,"Device/Harddisk0/Partition%u",i);
-        scratch[i].size=TEMP_SIZE;
+        blocks[i][0]=scratch[i].data;
+        scratch[i].size=i==0?TEMP_SIZE:(i==1?0x465400u:i==2?0xfa000u:0x177000u)*512;
     }
     partition_table(scratch[0].data+0x800);
 }
@@ -98,7 +119,10 @@ static void nt_read(void) {
     if (pos>=length) return complete_io(io,0xc0000011,0,8);
     if (n>length-pos) n=length-pos;
     if ((uint64_t)buf+n>0x4000000) return complete_io(io,0xc000000d,0,8);
-    if (f->index>=TEMP_BASE)
+    if (f->index>=TEMP_BASE && f->index<TEMP_BASE+6) {
+        if (!block_io(f->index-TEMP_BASE,pos,(void*)XBOX_PTR(buf),n,0))
+            return complete_io(io,0xc000000d,0,8);
+    } else if (f->index>=TEMP_BASE)
         memcpy((void*)XBOX_PTR(buf),scratch[f->index-TEMP_BASE].data+pos,n);
     else if (!read_asset(f->index,pos,(void*)XBOX_PTR(buf),n))
         return complete_io(io,0xc000000d,0,8);
@@ -159,6 +183,13 @@ static void nt_write(void) {
     uint32_t pos=off?MEM32(off):f->pos;
     if (pos==UINT32_MAX) pos=scratch[id].size;
     if (pos==0xfffffffe) pos=f->pos;
+    if (id<6) {
+        if ((uint64_t)pos+n>scratch[id].size || (uint64_t)buf+n>0x4000000 ||
+            !block_io(id,pos,(void*)XBOX_PTR(buf),n,1))
+            return complete_io(io,0xc000007f,0,8);
+        f->pos=pos+n;
+        return complete_io(io,0,n,8);
+    }
     if ((uint64_t)pos+n>TEMP_SIZE || (uint64_t)buf+n>0x4000000)
         return complete_io(io,0xc000007f,0,8);
     if (pos>scratch[id].size)
@@ -209,4 +240,9 @@ static void disk_control(void) {
         return complete_io(io,0,32,10);
     }
     halt_at("Disk request",cmd);
+}
+
+static void fs_control(void) {
+    // Match xboxrecomp's unsupported reply for volume dismount.
+    complete_io(arg(4),0xc00000bb,0,10);
 }
